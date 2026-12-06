@@ -41,9 +41,11 @@
 #include "model/instrument/midi_instrument.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
 #include "util/container/vector/named_thing_vector.h"
 #include "util/misc.h"
+#include <cstring>
 #include <memory>
 #include <new>
 
@@ -485,6 +487,10 @@ extern "C" void configuredAsPeripheral(int32_t ip) {
 	applyUsbReceiveClockDefaults();
 	recountSmallestMPEZones();
 	reloadUSBDeviceNamesAfterChange();
+
+	// Upstream cables only exist once the host configures us. Re-bind MIDI > Commands device
+	// refs here — boot-time reResolve after openUSBPeripheral() is too early.
+	FlashStorage::reResolveMIDIDeviceReferencesAfterUSBInit();
 }
 
 extern "C" void detachedAsPeripheral(int32_t ip) {
@@ -564,34 +570,40 @@ MIDICable* readDeviceReferenceFromFile(Deserializer& reader) {
 	return nullptr;
 }
 
+static bool isUpstreamUSBVendorId(uint16_t vendor_id) {
+	return vendor_id == VENDOR_ID_UPSTREAM_USB || vendor_id == VENDOR_ID_UPSTREAM_USB2
+	       || vendor_id == VENDOR_ID_UPSTREAM_USB3;
+}
+
 static MIDICable* readCableFromFlash(uint8_t const* memory) {
 	uint16_t vendor_id = *(uint16_t const*)memory;
 
-	MIDICable* cable;
-
 	if (vendor_id == VENDOR_ID_NONE) {
-		cable = nullptr;
-	}
-	else if (root_usb != nullptr && root_usb->getType() == RootComplexType::RC_USB_PERIPHERAL) {
-		if (vendor_id == VENDOR_ID_UPSTREAM_USB) {
-			cable = root_usb->getCable(0);
-		}
-		else if (vendor_id == VENDOR_ID_UPSTREAM_USB2) {
-			cable = root_usb->getCable(1);
-		}
-		else if (vendor_id == VENDOR_ID_UPSTREAM_USB3) {
-			cable = root_usb->getCable(2);
-		}
-	}
-	else if (vendor_id == VENDOR_ID_DIN) {
-		cable = &root_din.cable;
-	}
-	else {
-		uint16_t product_id = *(reinterpret_cast<uint16_t const*>(memory + 2));
-		cable = getOrCreateHostedMIDIDeviceFromDetails(nullptr, vendor_id, product_id);
+		return nullptr;
 	}
 
-	return cable;
+	if (vendor_id == VENDOR_ID_DIN) {
+		return &root_din.cable;
+	}
+
+	// Upstream port sentinels (computer DAW over USB-B). Never fall through to hosted-device
+	// creation — vendor IDs 1/3/4 are not real USB IDs. If peripheral cables aren't ready yet,
+	// return null and let a later reResolve bind them.
+	if (isUpstreamUSBVendorId(vendor_id)) {
+		if (root_usb == nullptr || root_usb->getType() != RootComplexType::RC_USB_PERIPHERAL) {
+			return nullptr;
+		}
+		if (vendor_id == VENDOR_ID_UPSTREAM_USB) {
+			return root_usb->getCable(0);
+		}
+		if (vendor_id == VENDOR_ID_UPSTREAM_USB2) {
+			return root_usb->getCable(1);
+		}
+		return root_usb->getCable(2);
+	}
+
+	uint16_t product_id = *(reinterpret_cast<uint16_t const*>(memory + 2));
+	return getOrCreateHostedMIDIDeviceFromDetails(nullptr, vendor_id, product_id);
 }
 
 namespace {
@@ -767,12 +779,19 @@ void readDeviceReferenceFromFlash(GlobalMIDICommand whichCommand, uint8_t const*
 	midiEngine.globalMIDICommands[util::to_underlying(whichCommand)].cable = readCableFromFlash(memory);
 }
 
-void writeDeviceReferenceToFlash(GlobalMIDICommand whichCommand, uint8_t* memory) {
-	MIDICable* cable = midiEngine.globalMIDICommands[util::to_underlying(whichCommand)].cable;
+void writeDeviceReferenceToFlash(GlobalMIDICommand whichCommand, uint8_t* memory, uint8_t const* previousMemory) {
+	auto& command = midiEngine.globalMIDICommands[util::to_underlying(whichCommand)];
+	MIDICable* cable = command.cable;
 	nullIfStaleCablePointer(cable);
-	midiEngine.globalMIDICommands[util::to_underlying(whichCommand)].cable = cable;
+	command.cable = cable;
 	if (cable != nullptr) {
 		cable->writeToFlash(memory);
+	}
+	else if (previousMemory != nullptr && command.containsSomething()) {
+		// writeSettings() zero-fills the buffer first. If the upstream cable isn't attached yet
+		// (or was cleared as stale during a USB role switch), keep the previous device sentinel
+		// so a Settings save doesn't wipe a still-valid note/channel mapping.
+		memcpy(memory, previousMemory, 4);
 	}
 }
 

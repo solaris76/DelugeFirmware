@@ -956,6 +956,13 @@ static bool areAutomationSettingsValid(std::span<uint8_t> buffer) {
 
 void writeSettings() {
 	std::span<uint8_t> buffer{(uint8_t*)miscStringBuffer, kFilenameBufferSize};
+
+	// Keep previous device-reference bytes so a temporarily unresolved USB upstream cable
+	// (MIDI > Commands) doesn't get wiped when Settings are saved.
+	uint8_t previousSettings[kFilenameBufferSize];
+	R_SFLASH_ByteRead(0x80000 - 0x1000, previousSettings, kFilenameBufferSize, SPIBSC_CH, SPIBSC_CMNCR_BSZ_SINGLE,
+	                  SPIBSC_1BIT, SPIBSC_OUTPUT_ADDR_24);
+
 	std::fill(buffer.begin(), buffer.end(), 0);
 
 	buffer[FIRMWARE_TYPE] = util::to_underlying(FirmwareVersion::current().type());
@@ -1013,47 +1020,49 @@ void writeSettings() {
 	buffer[191] = midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::SHIFT)].noteOrCC + 1;
 
 	/* Global MIDI command device references - these occupy 4 bytes each */
-	MIDIDeviceManager::writeDeviceReferenceToFlash(GlobalMIDICommand::PLAYBACK_RESTART, &buffer[80]);
+	MIDIDeviceManager::writeDeviceReferenceToFlash(GlobalMIDICommand::PLAYBACK_RESTART, &buffer[80],
+	                                               &previousSettings[80]);
 	/* buffer[81]  \
 	   buffer[82]   device reference above occupies 4 bytes
 	   buffer[83] */
-	MIDIDeviceManager::writeDeviceReferenceToFlash(GlobalMIDICommand::PLAY, &buffer[84]);
+	MIDIDeviceManager::writeDeviceReferenceToFlash(GlobalMIDICommand::PLAY, &buffer[84], &previousSettings[84]);
 	/* buffer[85]  \
 	   buffer[86]   device reference above occupies 4 bytes
 	   buffer[87] */
-	MIDIDeviceManager::writeDeviceReferenceToFlash(GlobalMIDICommand::RECORD, &buffer[88]);
+	MIDIDeviceManager::writeDeviceReferenceToFlash(GlobalMIDICommand::RECORD, &buffer[88], &previousSettings[88]);
 	/* buffer[89]  \
 	   buffer[90]   device reference above occupies 4 bytes
 	   buffer[91] */
-	MIDIDeviceManager::writeDeviceReferenceToFlash(GlobalMIDICommand::TAP, &buffer[92]);
+	MIDIDeviceManager::writeDeviceReferenceToFlash(GlobalMIDICommand::TAP, &buffer[92], &previousSettings[92]);
 	/* buffer[93]  \
 	   buffer[94]   device reference above occupies 4 bytes
 	   buffer[95] */
-	MIDIDeviceManager::writeDeviceReferenceToFlash(GlobalMIDICommand::LOOP, &buffer[96]);
+	MIDIDeviceManager::writeDeviceReferenceToFlash(GlobalMIDICommand::LOOP, &buffer[96], &previousSettings[96]);
 	/* buffer[97]  \
 	   buffer[98]   device reference above occupies 4 bytes
 	   buffer[99] */
-	MIDIDeviceManager::writeDeviceReferenceToFlash(GlobalMIDICommand::LOOP_CONTINUOUS_LAYERING, &buffer[100]);
+	MIDIDeviceManager::writeDeviceReferenceToFlash(GlobalMIDICommand::LOOP_CONTINUOUS_LAYERING, &buffer[100],
+	                                               &previousSettings[100]);
 	/* buffer[101]  \
 	   buffer[102]   device reference above occupies 4 bytes
 	   buffer[103] */
-	MIDIDeviceManager::writeDeviceReferenceToFlash(GlobalMIDICommand::UNDO, &buffer[104]);
+	MIDIDeviceManager::writeDeviceReferenceToFlash(GlobalMIDICommand::UNDO, &buffer[104], &previousSettings[104]);
 	/* buffer[105]  \
 	   buffer[106]   device reference above occupies 4 bytes
 	   buffer[107] */
-	MIDIDeviceManager::writeDeviceReferenceToFlash(GlobalMIDICommand::REDO, &buffer[108]);
+	MIDIDeviceManager::writeDeviceReferenceToFlash(GlobalMIDICommand::REDO, &buffer[108], &previousSettings[108]);
 	/* buffer[109]  \
 	   buffer[110]   device reference above occupies 4 bytes
 	   buffer[111] */
-	MIDIDeviceManager::writeDeviceReferenceToFlash(GlobalMIDICommand::FILL, &buffer[116]);
+	MIDIDeviceManager::writeDeviceReferenceToFlash(GlobalMIDICommand::FILL, &buffer[116], &previousSettings[116]);
 	/* buffer[117]  \
 	   buffer[118]   device reference above occupies 4 bytes
 	   buffer[119] */
-	MIDIDeviceManager::writeDeviceReferenceToFlash(GlobalMIDICommand::NEXT_SONG, &buffer[181]);
+	MIDIDeviceManager::writeDeviceReferenceToFlash(GlobalMIDICommand::NEXT_SONG, &buffer[181], &previousSettings[181]);
 	/* buffer[182]  \
 	   buffer[183]   device reference above occupies 4 bytes
 	   buffer[184] */
-	MIDIDeviceManager::writeDeviceReferenceToFlash(GlobalMIDICommand::SHIFT, &buffer[192]);
+	MIDIDeviceManager::writeDeviceReferenceToFlash(GlobalMIDICommand::SHIFT, &buffer[192], &previousSettings[192]);
 	/* buffer[193]  \
 	   buffer[194]   device reference above occupies 4 bytes
 	   buffer[195] */
@@ -1121,7 +1130,7 @@ void writeSettings() {
 
 	buffer[156] = midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::TRANSPOSE)].channelOrZone + 1;
 	buffer[157] = midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::TRANSPOSE)].noteOrCC + 1;
-	MIDIDeviceManager::writeDeviceReferenceToFlash(GlobalMIDICommand::TRANSPOSE, &buffer[158]);
+	MIDIDeviceManager::writeDeviceReferenceToFlash(GlobalMIDICommand::TRANSPOSE, &buffer[158], &previousSettings[158]);
 	/* buffer[159]  \
 	   buffer[160]   device reference above occupies 4 bytes
 	   buffer[161] */
