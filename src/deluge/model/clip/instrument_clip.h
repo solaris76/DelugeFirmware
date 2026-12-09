@@ -108,6 +108,7 @@ public:
 	// Sequencer mode management
 	bool hasSequencerMode() const { return sequencerMode_ != nullptr && !sequencerModeName_.empty(); }
 	void setSequencerMode(const std::string& modeName);
+	void processRowAutomationOnly(ModelStackWithTimelineCounter* modelStack, uint32_t ticksSinceLast);
 	void clearSequencerMode();
 	const std::string& getSequencerModeName() const { return sequencerModeName_; }
 	deluge::model::clip::sequencer::SequencerMode* getSequencerMode() const { return sequencerMode_.get(); }

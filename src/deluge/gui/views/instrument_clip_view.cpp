@@ -2117,6 +2117,15 @@ ActionResult InstrumentClipView::padAction(int32_t x, int32_t y, int32_t velocit
 		// Regular edit-pad action
 		else {
 doRegularEditPadActionProbably:
+			// Sequencer modes that own this row: a pad they passed on must not edit hidden notes underneath.
+			// Hybrid kit-seq notes rows are not owned — allow normal edit / record there.
+			if (clip && clip->hasSequencerMode()) {
+				auto* mode = clip->getSequencerMode();
+				int32_t noteRowIndex = y + clip->yScroll;
+				if (mode && mode->ownsNoteRow(noteRowIndex)) {
+					return ActionResult::DEALT_WITH;
+				}
+			}
 			if (isUIModeWithinRange(editPadActionUIModes)) {
 				editPadAction(velocity, y, x, currentSong->xZoom[NAVIGATION_CLIP]);
 			}
@@ -5643,7 +5652,10 @@ Drum* InstrumentClipView::getAuditionedDrum(int32_t velocity, int32_t yDisplay, 
 
 			if (currentUIMode == UI_MODE_NONE) {
 				currentUIMode = UI_MODE_ADDING_DRUM_NOTEROW;
-				fileBrowserShouldNotPreview = shiftButtonDown;
+				// Match Silent Kit Audition: plain press = no preview; Shift = preview.
+				fileBrowserShouldNotPreview = runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::SilentKitAudition)
+				                                  ? !shiftButtonDown
+				                                  : shiftButtonDown;
 
 				drumForNewNoteRow = nullptr; //(Drum*)0xFFFFFFFF;
 				// newDrumOptionSelected = true;
@@ -5824,8 +5836,13 @@ bool InstrumentClipView::startAuditioningRow(int32_t velocity, int32_t yDisplay,
 	// if we aren't auditioning silently due to sequenced notes, check if we should be auditioning silently
 	// because of shortcut presses (shift or euclidean)
 	if (!doSilentAudition) {
-		// If won't be actually sounding Instrument...
-		if (shiftButtonDown || Buttons::isButtonPressed(deluge::hid::button::Y_ENC)) {
+		// Stock: plain audition sounds; Shift (or Vertical) is silent.
+		// Community "Silent Kit Audition": kits invert that — plain selects silently, Shift sounds.
+		bool holdVertical = Buttons::isButtonPressed(deluge::hid::button::Y_ENC);
+		bool silentKitAudition = isKit && runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::SilentKitAudition);
+		bool wantSilent = silentKitAudition ? (!shiftButtonDown || holdVertical) : (shiftButtonDown || holdVertical);
+
+		if (wantSilent) {
 			fileBrowserShouldNotPreview = true;
 
 			doSilentAudition = true;
@@ -7035,10 +7052,22 @@ ActionResult InstrumentClipView::horizontalEncoderAction(int32_t offset) {
 			return ActionResult::DEALT_WITH;
 		}
 
-		// Sequencer mode is active but didn't handle the encoder
-		// Block horizontal scrolling/navigation (sequencer modes don't use clip scrolling)
-		// Silently consume the action, don't let it fall through to ClipView
-		return ActionResult::DEALT_WITH;
+		// Hold a row's audition pad + turn: edit that row's length, if the mode uses row lengths
+		if (sequencerMode && sequencerMode->allowsNoteRowLengthEdit()
+		    && isUIModeActiveExclusively(UI_MODE_AUDITIONING)) {
+			editNoteRowLength(offset);
+			uiNeedsRendering(this, 0xFFFFFFFF, 0);
+			return ActionResult::DEALT_WITH;
+		}
+
+		// Full kit-seq (every row a generator): don't scroll the note grid.
+		// Still allow Shift+<> clip length, and normal <> when any notes rows remain.
+		bool allowClipViewEncoder =
+		    Buttons::isShiftButtonPressed() || (sequencerMode && !sequencerMode->ownsAllNoteRows());
+		if (!allowClipViewEncoder) {
+			return ActionResult::DEALT_WITH;
+		}
+		// Fall through to ClipView / note editing
 	}
 
 	// If holding down notes
@@ -7727,9 +7756,10 @@ void InstrumentClipView::graphicsRoutine() {
 		return;
 	}
 
-	// Don't render default playback position if sequencer mode is active
-	// (sequencer modes render their own position indicators)
-	if (clip && clip->hasSequencerMode()) {
+	// Sequencer modes that own every row draw their own position. Hybrid kit-seq still wants a
+	// normal playhead on notes rows only.
+	auto* sequencerMode = (clip && clip->hasSequencerMode()) ? clip->getSequencerMode() : nullptr;
+	if (sequencerMode && sequencerMode->ownsAllNoteRows()) {
 		return;
 	}
 
@@ -7771,6 +7801,12 @@ void InstrumentClipView::graphicsRoutine() {
 			noteRow = clip->getNoteRowOnScreen(yDisplay, currentSong, &noteRowIndex);
 		}
 		colours[yDisplay] = (noteRow && noteRow->muted) ? 1 : nonMutedColour;
+
+		// Generator rows: no note-grid playhead on that row
+		if (sequencerMode && noteRow != nullptr && sequencerMode->ownsNoteRow(noteRowIndex)) {
+			tickSquares[yDisplay] = 255;
+			continue;
+		}
 
 		if (!reallyNoTickSquare) {
 			if (noteRow && noteRow->hasIndependentPlayPos()) {
@@ -7937,21 +7973,30 @@ void InstrumentClipView::performActualRender(uint32_t whichRows, RGB* image,
                                              bool drawUndefinedArea) {
 	InstrumentClip* clip = getCurrentInstrumentClip();
 
-	// Check if clip has an active sequencer mode that wants to handle rendering
-	if (clip && clip->hasSequencerMode()) {
-		auto* sequencerMode = clip->getSequencerMode();
-		if (sequencerMode
-		    && sequencerMode->renderPads(whichRows, image, occupancyMask, xScroll, xZoom, renderWidth, imageWidth)) {
-			return; // Sequencer mode handled the rendering
-		}
+	auto* sequencerMode = (clip && clip->hasSequencerMode()) ? clip->getSequencerMode() : nullptr;
+
+	// Sequencer mode owns every row: let it draw the whole grid
+	if (sequencerMode && sequencerMode->ownsAllNoteRows()
+	    && sequencerMode->renderPads(whichRows, image, occupancyMask, xScroll, xZoom, renderWidth, imageWidth)) {
+		return;
 	}
 
 	char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
+	RGB* imageBase = image;
 
 	for (int32_t yDisplay = 0; yDisplay < kDisplayHeight; yDisplay++) {
 
 		if (whichRows & (1 << yDisplay)) {
+			int32_t noteRowIndex = yDisplay + clip->yScroll;
+
+			// Hybrid kit-seq: generator rows are drawn by the mode, notes rows by the normal path
+			if (sequencerMode && sequencerMode->ownsNoteRow(noteRowIndex)) {
+				sequencerMode->renderPads(1u << yDisplay, imageBase, occupancyMask, xScroll, xZoom, renderWidth,
+				                          imageWidth);
+				image += imageWidth;
+				continue;
+			}
 
 			ModelStackWithNoteRow* modelStackWithNoteRow = clip->getNoteRowOnScreen(yDisplay, modelStack);
 

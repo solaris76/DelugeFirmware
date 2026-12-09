@@ -761,6 +761,29 @@ bool InstrumentClip::wantsToBeginLinearRecording(Song* song) {
 	return !containsAnyNotes();
 }
 
+/// Per-row parameter automation without the rows' notes, for sequencer modes that make their own notes.
+void InstrumentClip::processRowAutomationOnly(ModelStackWithTimelineCounter* modelStack, uint32_t ticksSinceLast) {
+	for (int32_t i = 0; i < noteRows.getNumElements(); i++) {
+		// Hybrid kit-seq: notes rows get automation via processCurrentPos instead
+		if (sequencerMode_ && !sequencerMode_->ownsAllNoteRows() && !sequencerMode_->ownsNoteRow(i)) {
+			continue;
+		}
+		NoteRow* noteRow = noteRows.getElement(i);
+		if (!noteRow->paramManager.mightContainAutomation()) {
+			continue;
+		}
+		ModelStackWithThreeMainThings* modelStackWithThreeMainThings = modelStack->addNoteRowAndExtraStuff(i, noteRow);
+		bool reversed = modelStackWithThreeMainThings->isCurrentlyPlayingReversed();
+		bool mayInterpolate =
+		    noteRow->drum ? noteRow->drum->type == DrumType::SOUND : (output->type == OutputType::SYNTH);
+		noteRow->paramManager.processCurrentPos(modelStackWithThreeMainThings, ticksSinceLast, reversed, false,
+		                                        mayInterpolate);
+		if (noteRow->paramManager.ticksTilNextEvent < playbackHandler.swungTicksTilNextEvent) {
+			playbackHandler.swungTicksTilNextEvent = noteRow->paramManager.ticksTilNextEvent;
+		}
+	}
+}
+
 void InstrumentClip::pingpongOccurred(ModelStackWithTimelineCounter* modelStack) {
 	for (int32_t i = 0; i < noteRows.getNumElements(); i++) {
 		NoteRow* thisNoteRow = noteRows.getElement(i);
@@ -784,9 +807,13 @@ void InstrumentClip::processCurrentPos(ModelStackWithTimelineCounter* modelStack
 	// We already incremented / decremented noteRowsNumTicksBehindClip and ticksTilNextNoteRowEvent, in the call to
 	// incrementPos().
 
-	// If sequencer mode is active, skip normal note row processing
-	// (sequencer processing is now handled in Session::doTickForward)
-	if (sequencerMode_) {
+	// Sequencer mode playback is driven from Session::doTickForward. Modes that own every row skip
+	// note processing here; hybrid modes (kit-seq) still play notes on rows they don't own.
+	bool sequencerOwnsAll = sequencerMode_ && sequencerMode_->ownsAllNoteRows();
+	if (sequencerMode_ && sequencerMode_->playsRowAutomation()) {
+		processRowAutomationOnly(modelStack, ticksSinceLast);
+	}
+	if (sequencerOwnsAll) {
 		return;
 	}
 
@@ -809,6 +836,9 @@ void InstrumentClip::processCurrentPos(ModelStackWithTimelineCounter* modelStack
 		pendingNoteOnList.count = 0;
 
 		for (int32_t i = 0; i < noteRows.getNumElements(); i++) {
+			if (sequencerMode_ && sequencerMode_->ownsNoteRow(i)) {
+				continue; // Generator row: mode handles hits; automation already ran above
+			}
 			NoteRow* thisNoteRow = noteRows.getElement(i);
 
 			ModelStackWithNoteRow* modelStackWithNoteRow =

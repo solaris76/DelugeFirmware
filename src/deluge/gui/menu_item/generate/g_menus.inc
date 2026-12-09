@@ -1,8 +1,8 @@
 // clang-format off
-filter::FilterModeSelection lpfModeMenu{STRING_FOR_MODE, STRING_FOR_LPF_MODE, filter::FilterSlot::LPF};
-filter::FilterParam lpfFreqMenu{STRING_FOR_FREQUENCY, STRING_FOR_LPF_FREQUENCY, params::LOCAL_LPF_FREQ, filter::FilterSlot::LPF, filter::FilterParamType::FREQUENCY};
-filter::FilterParam lpfResMenu{STRING_FOR_RESONANCE, STRING_FOR_LPF_RESONANCE, params::LOCAL_LPF_RESONANCE, filter::FilterSlot::LPF, filter::FilterParamType::RESONANCE};
-filter::FilterParam lpfMorphMenu{STRING_FOR_LPF_MORPH, params::LOCAL_LPF_MORPH, filter::FilterSlot::LPF, filter::FilterParamType::MORPH};
+PLACE_SDRAM_BSS filter::FilterModeSelection lpfModeMenu{STRING_FOR_MODE, STRING_FOR_LPF_MODE, filter::FilterSlot::LPF};
+PLACE_SDRAM_BSS filter::FilterParam lpfFreqMenu{STRING_FOR_FREQUENCY, STRING_FOR_LPF_FREQUENCY, params::LOCAL_LPF_FREQ, filter::FilterSlot::LPF, filter::FilterParamType::FREQUENCY};
+PLACE_SDRAM_BSS filter::FilterParam lpfResMenu{STRING_FOR_RESONANCE, STRING_FOR_LPF_RESONANCE, params::LOCAL_LPF_RESONANCE, filter::FilterSlot::LPF, filter::FilterParamType::RESONANCE};
+PLACE_SDRAM_BSS filter::FilterParam lpfMorphMenu{STRING_FOR_LPF_MORPH, params::LOCAL_LPF_MORPH, filter::FilterSlot::LPF, filter::FilterParamType::MORPH};
 PLACE_SDRAM_DATA std::array<MenuItem*, 4> child0 = {
     &lpfModeMenu,
     &lpfFreqMenu,
@@ -10,10 +10,10 @@ PLACE_SDRAM_DATA std::array<MenuItem*, 4> child0 = {
     &lpfMorphMenu,
 };
 PLACE_SDRAM_BSS HorizontalMenu lpfMenu{STRING_FOR_LPF, child0};
-filter::FilterModeSelection hpfModeMenu{STRING_FOR_MODE, STRING_FOR_HPF_MODE, filter::FilterSlot::HPF};
-filter::FilterParam hpfFreqMenu{STRING_FOR_FREQUENCY, STRING_FOR_HPF_FREQUENCY, params::LOCAL_HPF_FREQ, filter::FilterSlot::HPF, filter::FilterParamType::FREQUENCY};
-filter::FilterParam hpfResMenu{STRING_FOR_RESONANCE, STRING_FOR_HPF_RESONANCE, params::LOCAL_HPF_RESONANCE, filter::FilterSlot::HPF, filter::FilterParamType::RESONANCE};
-filter::FilterParam hpfMorphMenu{STRING_FOR_HPF_MORPH, params::LOCAL_HPF_MORPH, filter::FilterSlot::HPF, filter::FilterParamType::MORPH};
+PLACE_SDRAM_BSS filter::FilterModeSelection hpfModeMenu{STRING_FOR_MODE, STRING_FOR_HPF_MODE, filter::FilterSlot::HPF};
+PLACE_SDRAM_BSS filter::FilterParam hpfFreqMenu{STRING_FOR_FREQUENCY, STRING_FOR_HPF_FREQUENCY, params::LOCAL_HPF_FREQ, filter::FilterSlot::HPF, filter::FilterParamType::FREQUENCY};
+PLACE_SDRAM_BSS filter::FilterParam hpfResMenu{STRING_FOR_RESONANCE, STRING_FOR_HPF_RESONANCE, params::LOCAL_HPF_RESONANCE, filter::FilterSlot::HPF, filter::FilterParamType::RESONANCE};
+PLACE_SDRAM_BSS filter::FilterParam hpfMorphMenu{STRING_FOR_HPF_MORPH, params::LOCAL_HPF_MORPH, filter::FilterSlot::HPF, filter::FilterParamType::MORPH};
 PLACE_SDRAM_DATA std::array<MenuItem*, 4> child1 = {
     &hpfModeMenu,
     &hpfFreqMenu,
@@ -21,19 +21,19 @@ PLACE_SDRAM_DATA std::array<MenuItem*, 4> child1 = {
     &hpfMorphMenu,
 };
 PLACE_SDRAM_BSS HorizontalMenu hpfMenu{STRING_FOR_HPF, child1};
-FilterRouting filterRoutingMenu{STRING_FOR_FILTER_ROUTE};
+PLACE_SDRAM_BSS FilterRouting filterRoutingMenu{STRING_FOR_FILTER_ROUTE};
 PLACE_SDRAM_DATA std::array<MenuItem*, 3> child2 = {
     &lpfMenu,
     &hpfMenu,
     &filterRoutingMenu,
 };
-Submenu soundFiltersMenu{STRING_FOR_FILTERS, child2};
-audio_compressor::CompParam threshold{STRING_FOR_THRESHOLD, STRING_FOR_COMP_THRESHOLD_MENU_TITLE, params::UNPATCHED_COMPRESSOR_THRESHOLD, BAR};
-audio_compressor::Ratio compRatio{STRING_FOR_RATIO, STRING_FOR_RATIO};
-audio_compressor::Blend compBlend{STRING_FOR_BLEND, STRING_FOR_BLEND};
-audio_compressor::Attack compAttack{STRING_FOR_ATTACK, STRING_FOR_ATTACK};
-audio_compressor::Release compRelease{STRING_FOR_RELEASE, STRING_FOR_RELEASE};
-audio_compressor::SideHPF compHPF{STRING_FOR_HPF, STRING_FOR_HPF};
+PLACE_SDRAM_BSS Submenu soundFiltersMenu{STRING_FOR_FILTERS, child2};
+PLACE_SDRAM_BSS audio_compressor::CompParam threshold{STRING_FOR_THRESHOLD, STRING_FOR_COMP_THRESHOLD_MENU_TITLE, params::UNPATCHED_COMPRESSOR_THRESHOLD, BAR};
+PLACE_SDRAM_BSS audio_compressor::Ratio compRatio{STRING_FOR_RATIO, STRING_FOR_RATIO};
+PLACE_SDRAM_BSS audio_compressor::Blend compBlend{STRING_FOR_BLEND, STRING_FOR_BLEND};
+PLACE_SDRAM_BSS audio_compressor::Attack compAttack{STRING_FOR_ATTACK, STRING_FOR_ATTACK};
+PLACE_SDRAM_BSS audio_compressor::Release compRelease{STRING_FOR_RELEASE, STRING_FOR_RELEASE};
+PLACE_SDRAM_BSS audio_compressor::SideHPF compHPF{STRING_FOR_HPF, STRING_FOR_HPF};
 PLACE_SDRAM_DATA std::array<MenuItem*, 6> child3 = {
     &threshold,
     &compRatio,
@@ -43,9 +43,9 @@ PLACE_SDRAM_DATA std::array<MenuItem*, 6> child3 = {
     &compHPF,
 };
 PLACE_SDRAM_BSS HorizontalMenu audioCompMenu{STRING_FOR_COMMUNITY_FEATURE_MASTER_COMPRESSOR, child3};
-unison::CountToStereoSpread numUnisonMenu{STRING_FOR_UNISON_NUMBER, STRING_FOR_UNISON_NUMBER_MENU_TITLE};
-unison::Detune unisonDetuneMenu{STRING_FOR_UNISON_DETUNE, STRING_FOR_UNISON_DETUNE_MENU_TITLE};
-unison::StereoSpread unison::stereoSpreadMenu{STRING_FOR_UNISON_STEREO_SPREAD, STRING_FOR_UNISON_STEREO_SPREAD_MENU_TITLE};
+PLACE_SDRAM_BSS unison::CountToStereoSpread numUnisonMenu{STRING_FOR_UNISON_NUMBER, STRING_FOR_UNISON_NUMBER_MENU_TITLE};
+PLACE_SDRAM_BSS unison::Detune unisonDetuneMenu{STRING_FOR_UNISON_DETUNE, STRING_FOR_UNISON_DETUNE_MENU_TITLE};
+PLACE_SDRAM_BSS unison::StereoSpread unison::stereoSpreadMenu{STRING_FOR_UNISON_STEREO_SPREAD, STRING_FOR_UNISON_STEREO_SPREAD_MENU_TITLE};
 PLACE_SDRAM_DATA std::array<MenuItem*, 3> child4 = {
     &numUnisonMenu,
     &unisonDetuneMenu,
@@ -202,8 +202,8 @@ PLACE_SDRAM_DATA std::array<MenuItem*, 18> child7 = {
     &sample1EndMenu,
 };
 PLACE_SDRAM_BSS submenu::ActualSource source1Menu{STRING_FOR_OSCILLATOR_2, child7, 1};
-modulator::Transpose modulator0TransposeMenu{STRING_FOR_TRANSPOSE, STRING_FOR_FM_MOD_TRAN_MENU_TITLE, params::LOCAL_MODULATOR_0_PITCH_ADJUST, 0};
-source::patched_param::ModulatorFeedback modulator0FeedbackMenu{STRING_FOR_FEEDBACK, STRING_FOR_FM_MOD_FBACK_MENU_TITLE, params::LOCAL_MODULATOR_0_FEEDBACK, 0};
+PLACE_SDRAM_BSS modulator::Transpose modulator0TransposeMenu{STRING_FOR_TRANSPOSE, STRING_FOR_FM_MOD_TRAN_MENU_TITLE, params::LOCAL_MODULATOR_0_PITCH_ADJUST, 0};
+PLACE_SDRAM_BSS source::patched_param::ModulatorFeedback modulator0FeedbackMenu{STRING_FOR_FEEDBACK, STRING_FOR_FM_MOD_FBACK_MENU_TITLE, params::LOCAL_MODULATOR_0_FEEDBACK, 0};
 PLACE_SDRAM_BSS osc::RetriggerPhase modulator0PhaseMenu{STRING_FOR_RETRIGGER_PHASE, STRING_FOR_FM_MOD_RETRIG_MENU_TITLE, 0, true};
 PLACE_SDRAM_DATA std::array<MenuItem*, 3> child8 = {
     &modulator0TransposeMenu,
@@ -211,10 +211,10 @@ PLACE_SDRAM_DATA std::array<MenuItem*, 3> child8 = {
     &modulator0PhaseMenu,
 };
 PLACE_SDRAM_BSS submenu::Modulator modulator0Menu{STRING_FOR_FM_MODULATOR_1, child8};
-modulator::Transpose modulator1TransposeMenu{STRING_FOR_TRANSPOSE, STRING_FOR_FM_MOD_TRAN_MENU_TITLE, params::LOCAL_MODULATOR_0_PITCH_ADJUST, 1};
-source::patched_param::ModulatorFeedback modulator1FeedbackMenu{STRING_FOR_FEEDBACK, STRING_FOR_FM_MOD_FBACK_MENU_TITLE, params::LOCAL_MODULATOR_0_FEEDBACK, 1};
+PLACE_SDRAM_BSS modulator::Transpose modulator1TransposeMenu{STRING_FOR_TRANSPOSE, STRING_FOR_FM_MOD_TRAN_MENU_TITLE, params::LOCAL_MODULATOR_0_PITCH_ADJUST, 1};
+PLACE_SDRAM_BSS source::patched_param::ModulatorFeedback modulator1FeedbackMenu{STRING_FOR_FEEDBACK, STRING_FOR_FM_MOD_FBACK_MENU_TITLE, params::LOCAL_MODULATOR_0_FEEDBACK, 1};
 PLACE_SDRAM_BSS osc::RetriggerPhase modulator1PhaseMenu{STRING_FOR_RETRIGGER_PHASE, STRING_FOR_FM_MOD_RETRIG_MENU_TITLE, 1, true};
-modulator::Destination modulatorDestMenu{STRING_FOR_DESTINATION, STRING_FOR_FM_MOD2_DEST_MENU_TITLE};
+PLACE_SDRAM_BSS modulator::Destination modulatorDestMenu{STRING_FOR_DESTINATION, STRING_FOR_FM_MOD2_DEST_MENU_TITLE};
 PLACE_SDRAM_DATA std::array<MenuItem*, 4> child9 = {
     &modulator1TransposeMenu,
     &modulator1FeedbackMenu,
@@ -224,9 +224,9 @@ PLACE_SDRAM_DATA std::array<MenuItem*, 4> child9 = {
 PLACE_SDRAM_BSS submenu::Modulator modulator1Menu{STRING_FOR_FM_MODULATOR_2, child9};
 PLACE_SDRAM_BSS osc::source::Volume source0VolumeMenu{STRING_FOR_OSC_LEVEL_MENU_TITLE, params::LOCAL_OSC_A_VOLUME, 0};
 PLACE_SDRAM_BSS osc::source::Volume source1VolumeMenu{STRING_FOR_OSC_LEVEL_MENU_TITLE, params::LOCAL_OSC_A_VOLUME, 1};
-source::patched_param::ModulatorLevel modulator0Volume{STRING_FOR_FM_MOD_LEVEL_MENU_TITLE, params::LOCAL_MODULATOR_0_VOLUME, 0};
-source::patched_param::ModulatorLevel modulator1Volume{STRING_FOR_FM_MOD_LEVEL_MENU_TITLE, params::LOCAL_MODULATOR_0_VOLUME, 1};
-patched_param::IntegerNonFM noiseMenu{STRING_FOR_NOISE_LEVEL, params::LOCAL_NOISE_VOLUME};
+PLACE_SDRAM_BSS source::patched_param::ModulatorLevel modulator0Volume{STRING_FOR_FM_MOD_LEVEL_MENU_TITLE, params::LOCAL_MODULATOR_0_VOLUME, 0};
+PLACE_SDRAM_BSS source::patched_param::ModulatorLevel modulator1Volume{STRING_FOR_FM_MOD_LEVEL_MENU_TITLE, params::LOCAL_MODULATOR_0_VOLUME, 1};
+PLACE_SDRAM_BSS patched_param::IntegerNonFM noiseMenu{STRING_FOR_NOISE_LEVEL, params::LOCAL_NOISE_VOLUME};
 PLACE_SDRAM_BSS osc::Sync oscSyncMenu{STRING_FOR_OSCILLATOR_SYNC};
 PLACE_SDRAM_DATA std::array<MenuItem*, 6> child10 = {
     &source0VolumeMenu,
@@ -305,36 +305,36 @@ PLACE_SDRAM_DATA std::array<MenuItem*, 7> child14 = {
     &env4FollowMenu,
 };
 PLACE_SDRAM_BSS envelope::EnvelopeMenu env4Menu{STRING_FOR_ENVELOPE_MENU_TITLE, child14, 3};
-lfo::Type lfo1TypeMenu{STRING_FOR_SHAPE, STRING_FOR_LFO_TYPE, LFO1_ID};
-lfo::Sync lfo1SyncMenu{STRING_FOR_SYNC, STRING_FOR_LFO_SYNC, LFO1_ID};
-patched_param::Integer lfo1RateMenu{STRING_FOR_RATE, STRING_FOR_LFO1_RATE, params::GLOBAL_LFO_FREQ_1};
+PLACE_SDRAM_BSS lfo::Type lfo1TypeMenu{STRING_FOR_SHAPE, STRING_FOR_LFO_TYPE, LFO1_ID};
+PLACE_SDRAM_BSS lfo::Sync lfo1SyncMenu{STRING_FOR_SYNC, STRING_FOR_LFO_SYNC, LFO1_ID};
+PLACE_SDRAM_BSS patched_param::Integer lfo1RateMenu{STRING_FOR_RATE, STRING_FOR_LFO1_RATE, params::GLOBAL_LFO_FREQ_1};
 PLACE_SDRAM_DATA std::array<MenuItem*, 3> child15 = {
     &lfo1TypeMenu,
     &lfo1SyncMenu,
     &lfo1RateMenu,
 };
 PLACE_SDRAM_BSS HorizontalMenu lfo1Menu{STRING_FOR_LFO1, child15};
-lfo::Type lfo2TypeMenu{STRING_FOR_SHAPE, STRING_FOR_LFO_TYPE, LFO2_ID};
-lfo::Sync lfo2SyncMenu{STRING_FOR_SYNC, STRING_FOR_LFO_SYNC, LFO2_ID};
-patched_param::Integer lfo2RateMenu{STRING_FOR_RATE, STRING_FOR_LFO2_RATE, params::LOCAL_LFO_LOCAL_FREQ_1};
+PLACE_SDRAM_BSS lfo::Type lfo2TypeMenu{STRING_FOR_SHAPE, STRING_FOR_LFO_TYPE, LFO2_ID};
+PLACE_SDRAM_BSS lfo::Sync lfo2SyncMenu{STRING_FOR_SYNC, STRING_FOR_LFO_SYNC, LFO2_ID};
+PLACE_SDRAM_BSS patched_param::Integer lfo2RateMenu{STRING_FOR_RATE, STRING_FOR_LFO2_RATE, params::LOCAL_LFO_LOCAL_FREQ_1};
 PLACE_SDRAM_DATA std::array<MenuItem*, 3> child16 = {
     &lfo2TypeMenu,
     &lfo2SyncMenu,
     &lfo2RateMenu,
 };
 PLACE_SDRAM_BSS HorizontalMenu lfo2Menu{STRING_FOR_LFO2, child16};
-lfo::Type lfo3TypeMenu{STRING_FOR_SHAPE, STRING_FOR_LFO_TYPE, LFO3_ID};
-lfo::Sync lfo3SyncMenu{STRING_FOR_SYNC, STRING_FOR_LFO_SYNC, LFO3_ID};
-patched_param::Integer lfo3RateMenu{STRING_FOR_RATE, STRING_FOR_LFO3_RATE, params::GLOBAL_LFO_FREQ_2};
+PLACE_SDRAM_BSS lfo::Type lfo3TypeMenu{STRING_FOR_SHAPE, STRING_FOR_LFO_TYPE, LFO3_ID};
+PLACE_SDRAM_BSS lfo::Sync lfo3SyncMenu{STRING_FOR_SYNC, STRING_FOR_LFO_SYNC, LFO3_ID};
+PLACE_SDRAM_BSS patched_param::Integer lfo3RateMenu{STRING_FOR_RATE, STRING_FOR_LFO3_RATE, params::GLOBAL_LFO_FREQ_2};
 PLACE_SDRAM_DATA std::array<MenuItem*, 3> child17 = {
     &lfo3TypeMenu,
     &lfo3SyncMenu,
     &lfo3RateMenu,
 };
 PLACE_SDRAM_BSS HorizontalMenu lfo3Menu{STRING_FOR_LFO3, child17};
-lfo::Type lfo4TypeMenu{STRING_FOR_SHAPE, STRING_FOR_LFO_TYPE, LFO4_ID};
-lfo::Sync lfo4SyncMenu{STRING_FOR_SYNC, STRING_FOR_LFO_SYNC, LFO4_ID};
-patched_param::Integer lfo4RateMenu{STRING_FOR_RATE, STRING_FOR_LFO4_RATE, params::LOCAL_LFO_LOCAL_FREQ_2};
+PLACE_SDRAM_BSS lfo::Type lfo4TypeMenu{STRING_FOR_SHAPE, STRING_FOR_LFO_TYPE, LFO4_ID};
+PLACE_SDRAM_BSS lfo::Sync lfo4SyncMenu{STRING_FOR_SYNC, STRING_FOR_LFO_SYNC, LFO4_ID};
+PLACE_SDRAM_BSS patched_param::Integer lfo4RateMenu{STRING_FOR_RATE, STRING_FOR_LFO4_RATE, params::LOCAL_LFO_LOCAL_FREQ_2};
 PLACE_SDRAM_DATA std::array<MenuItem*, 3> child18 = {
     &lfo4TypeMenu,
     &lfo4SyncMenu,

@@ -77,6 +77,7 @@ Setting menuGeneratorCcOutput(RuntimeFeatureSettingType::GeneratorCcOutput);
 RoundedCornersSettingToggle menuRoundedCorners(RuntimeFeatureSettingType::RoundedCorners);
 Setting menuShortcutOverlay(RuntimeFeatureSettingType::ShortcutOverlay);
 Setting menuGoldKnobSensitivity(RuntimeFeatureSettingType::GoldKnobSensitivity);
+SettingToggle menuSilentKitAudition(RuntimeFeatureSettingType::SilentKitAudition);
 
 std::array<MenuItem*, RuntimeFeatureSettingType::MaxElement - kNonTopLevelSettings> subMenuEntries{
     &menuDrumRandomizer,
@@ -106,7 +107,8 @@ std::array<MenuItem*, RuntimeFeatureSettingType::MaxElement - kNonTopLevelSettin
     &menuShowBatteryLevel,
     &menuEnableLaunchpadGridMirror,
     &menuGeneratorCcOutput,
-    &menuShortcutOverlay};
+    &menuShortcutOverlay,
+    &menuSilentKitAudition};
 
 Settings::Settings(l10n::String name, l10n::String title) : menu_item::Submenu(name, title, subMenuEntries) {
 }

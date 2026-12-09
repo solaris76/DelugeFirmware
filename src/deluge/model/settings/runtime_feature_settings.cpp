@@ -276,6 +276,11 @@ void RuntimeFeatureSettings::init() {
 	SetupGoldKnobSensitivitySetting(settings[RuntimeFeatureSettingType::GoldKnobSensitivity],
 	                                STRING_FOR_COMMUNITY_FEATURE_GOLD_KNOB_SENSITIVITY, "goldKnobSensitivity",
 	                                RuntimeFeatureStateGoldKnobSensitivity::Normal);
+
+	// Silent Kit Audition: plain audition selects the row; Shift + audition sounds
+	SetupOnOffSetting(settings[RuntimeFeatureSettingType::SilentKitAudition],
+	                  STRING_FOR_COMMUNITY_FEATURE_SILENT_KIT_AUDITION, "silentKitAudition",
+	                  RuntimeFeatureStateToggle::On);
 }
 
 void RuntimeFeatureSettings::factoryReset(bool showPopup) {

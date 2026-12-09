@@ -41,6 +41,12 @@ private:
 	    l10n::String::STRING_FOR_STEP_SEQ,
 	    l10n::String::STRING_FOR_PULSE_SEQ,
 	};
+
+	// Kit tracks: normal rows, or the kit sequencer
+	static constexpr l10n::String kitClipTypeOptions[] = {
+	    l10n::String::STRING_FOR_KIT_ROWS,
+	    l10n::String::STRING_FOR_KIT_SEQ,
+	};
 };
 
 } // namespace deluge::gui::menu_item::clip
