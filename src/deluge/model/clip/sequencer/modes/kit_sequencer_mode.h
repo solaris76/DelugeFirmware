@@ -60,8 +60,8 @@ public:
 	bool supportsAudio() override { return false; }
 	bool allowsNoteRowLengthEdit() override { return true; }
 	bool playsRowAutomation() override { return true; }
-	bool ownsNoteRow(int32_t noteRowIndex) override;
-	bool ownsAllNoteRows() override;
+	bool ownsNoteRow(InstrumentClip* clip, int32_t noteRowIndex) override;
+	bool ownsAllNoteRows(InstrumentClip* clip) override;
 
 	/// Arm / disarm this row as a generator. false = normal notes for that row.
 	void setRowGenerator(int32_t noteRowIndex, bool generator);

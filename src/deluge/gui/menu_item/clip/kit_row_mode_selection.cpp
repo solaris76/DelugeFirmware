@@ -67,7 +67,7 @@ void KitRowModeSelection::readCurrentValue() {
 	KitSequencerMode* mode = kitSeqMode(clip);
 	int32_t index = selectedNoteRowIndex(clip);
 	// 0 = NOTES (KIT ROWS), 1 = KIT SEQ
-	this->setValue((mode != nullptr && index >= 0 && mode->ownsNoteRow(index)) ? 1 : 0);
+	this->setValue((mode != nullptr && index >= 0 && mode->ownsNoteRow(clip, index)) ? 1 : 0);
 }
 
 void KitRowModeSelection::writeCurrentValue() {

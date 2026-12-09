@@ -25,6 +25,7 @@
 
 class Serializer;
 class Deserializer;
+class InstrumentClip;
 
 namespace deluge::model::clip::sequencer {
 
@@ -164,8 +165,16 @@ public:
 
 	// Per-row ownership: when false for a row, the clip view plays/edits that row's notes normally.
 	// Step/Pulse own every row. Kit Seq can leave some rows as normal notes.
-	virtual bool ownsNoteRow(int32_t noteRowIndex) { return true; }
-	virtual bool ownsAllNoteRows() { return true; }
+	// Always pass the clip that owns this mode — never assume getCurrentInstrumentClip().
+	virtual bool ownsNoteRow(InstrumentClip* clip, int32_t noteRowIndex) {
+		(void)clip;
+		(void)noteRowIndex;
+		return true;
+	}
+	virtual bool ownsAllNoteRows(InstrumentClip* clip) {
+		(void)clip;
+		return true;
+	}
 
 	// Control column compatibility (override in specific modes)
 	virtual bool supportsControlType(ControlType type) {

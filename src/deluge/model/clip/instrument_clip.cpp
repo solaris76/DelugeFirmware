@@ -765,7 +765,7 @@ bool InstrumentClip::wantsToBeginLinearRecording(Song* song) {
 void InstrumentClip::processRowAutomationOnly(ModelStackWithTimelineCounter* modelStack, uint32_t ticksSinceLast) {
 	for (int32_t i = 0; i < noteRows.getNumElements(); i++) {
 		// Hybrid kit-seq: notes rows get automation via processCurrentPos instead
-		if (sequencerMode_ && !sequencerMode_->ownsAllNoteRows() && !sequencerMode_->ownsNoteRow(i)) {
+		if (sequencerMode_ && !sequencerMode_->ownsAllNoteRows(this) && !sequencerMode_->ownsNoteRow(this, i)) {
 			continue;
 		}
 		NoteRow* noteRow = noteRows.getElement(i);
@@ -809,7 +809,7 @@ void InstrumentClip::processCurrentPos(ModelStackWithTimelineCounter* modelStack
 
 	// Sequencer mode playback is driven from Session::doTickForward. Modes that own every row skip
 	// note processing here; hybrid modes (kit-seq) still play notes on rows they don't own.
-	bool sequencerOwnsAll = sequencerMode_ && sequencerMode_->ownsAllNoteRows();
+	bool sequencerOwnsAll = sequencerMode_ && sequencerMode_->ownsAllNoteRows(this);
 	if (sequencerMode_ && sequencerMode_->playsRowAutomation()) {
 		processRowAutomationOnly(modelStack, ticksSinceLast);
 	}
@@ -836,7 +836,7 @@ void InstrumentClip::processCurrentPos(ModelStackWithTimelineCounter* modelStack
 		pendingNoteOnList.count = 0;
 
 		for (int32_t i = 0; i < noteRows.getNumElements(); i++) {
-			if (sequencerMode_ && sequencerMode_->ownsNoteRow(i)) {
+			if (sequencerMode_ && sequencerMode_->ownsNoteRow(this, i)) {
 				continue; // Generator row: mode handles hits; automation already ran above
 			}
 			NoteRow* thisNoteRow = noteRows.getElement(i);

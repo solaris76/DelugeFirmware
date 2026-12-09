@@ -231,6 +231,23 @@ bool rowAllowsHit(ModelStackWithTimelineCounter* modelStack, InstrumentClip* cli
 // ---- Rows ----
 
 void KitSequencerMode::syncRows(InstrumentClip* clip) {
+	if (!isKitClip(clip)) {
+		return;
+	}
+
+	// Never rebind this mode against another kit clip's drums (e.g. ownsNoteRow while a
+	// different clip is current). That used to wipe every generator setting on the first kit.
+	Kit* boundKit = nullptr;
+	for (int32_t i = 0; i < kMaxRows; i++) {
+		if (rows_[i].drum != nullptr) {
+			boundKit = rows_[i].drum->kit;
+			break;
+		}
+	}
+	if (boundKit != nullptr && boundKit != clip->output) {
+		return;
+	}
+
 	int32_t numRows = std::min<int32_t>(clip->noteRows.getNumElements(), kMaxRows);
 
 	bool allMatch = true;
@@ -272,7 +289,10 @@ void KitSequencerMode::syncRows(InstrumentClip* clip) {
 			used[i] = true;
 		}
 		else {
-			next[i].drum = drum; // A new row starts silent (may be overwritten below on full kit change)
+			// New drum in an already-bound kit: notes until opted in (full-kit replace path below
+			// still restores generator=1 defaults when every Drum* is new).
+			next[i].drum = drum;
+			next[i].settings.generator = 0;
 		}
 	}
 
@@ -315,8 +335,7 @@ bool KitSequencerMode::rowShowsSeqUI(InstrumentClip* clip, Row const& row) const
 	return true;
 }
 
-bool KitSequencerMode::ownsNoteRow(int32_t noteRowIndex) {
-	InstrumentClip* clip = getCurrentInstrumentClip();
+bool KitSequencerMode::ownsNoteRow(InstrumentClip* clip, int32_t noteRowIndex) {
 	if (!isKitClip(clip) || noteRowIndex < 0 || noteRowIndex >= kMaxRows) {
 		return false;
 	}
@@ -325,8 +344,7 @@ bool KitSequencerMode::ownsNoteRow(int32_t noteRowIndex) {
 	return row != nullptr && rowShowsSeqUI(clip, *row);
 }
 
-bool KitSequencerMode::ownsAllNoteRows() {
-	InstrumentClip* clip = getCurrentInstrumentClip();
+bool KitSequencerMode::ownsAllNoteRows(InstrumentClip* clip) {
 	if (!isKitClip(clip)) {
 		return true;
 	}
@@ -775,7 +793,7 @@ bool KitSequencerMode::renderPads(uint32_t whichRows, RGB* image,
 	}
 	syncRows(clip);
 	// Mixed notes/gen: clip view composites row-by-row. Still paint any requested gen rows.
-	bool handledAll = ownsAllNoteRows();
+	bool handledAll = ownsAllNoteRows(clip);
 	int32_t now = clipIsPlaying(clip) ? currentClipTick(clip) : -1;
 
 	for (int32_t y = 0; y < kDisplayHeight; y++) {

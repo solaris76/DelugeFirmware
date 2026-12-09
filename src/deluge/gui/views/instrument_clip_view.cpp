@@ -2122,7 +2122,7 @@ doRegularEditPadActionProbably:
 			if (clip && clip->hasSequencerMode()) {
 				auto* mode = clip->getSequencerMode();
 				int32_t noteRowIndex = y + clip->yScroll;
-				if (mode && mode->ownsNoteRow(noteRowIndex)) {
+				if (mode && mode->ownsNoteRow(clip, noteRowIndex)) {
 					return ActionResult::DEALT_WITH;
 				}
 			}
@@ -7063,7 +7063,7 @@ ActionResult InstrumentClipView::horizontalEncoderAction(int32_t offset) {
 		// Full kit-seq (every row a generator): don't scroll the note grid.
 		// Still allow Shift+<> clip length, and normal <> when any notes rows remain.
 		bool allowClipViewEncoder =
-		    Buttons::isShiftButtonPressed() || (sequencerMode && !sequencerMode->ownsAllNoteRows());
+		    Buttons::isShiftButtonPressed() || (sequencerMode && !sequencerMode->ownsAllNoteRows(clip));
 		if (!allowClipViewEncoder) {
 			return ActionResult::DEALT_WITH;
 		}
@@ -7759,7 +7759,7 @@ void InstrumentClipView::graphicsRoutine() {
 	// Sequencer modes that own every row draw their own position. Hybrid kit-seq still wants a
 	// normal playhead on notes rows only.
 	auto* sequencerMode = (clip && clip->hasSequencerMode()) ? clip->getSequencerMode() : nullptr;
-	if (sequencerMode && sequencerMode->ownsAllNoteRows()) {
+	if (sequencerMode && sequencerMode->ownsAllNoteRows(clip)) {
 		return;
 	}
 
@@ -7803,7 +7803,7 @@ void InstrumentClipView::graphicsRoutine() {
 		colours[yDisplay] = (noteRow && noteRow->muted) ? 1 : nonMutedColour;
 
 		// Generator rows: no note-grid playhead on that row
-		if (sequencerMode && noteRow != nullptr && sequencerMode->ownsNoteRow(noteRowIndex)) {
+		if (sequencerMode && noteRow != nullptr && sequencerMode->ownsNoteRow(clip, noteRowIndex)) {
 			tickSquares[yDisplay] = 255;
 			continue;
 		}
@@ -7976,7 +7976,7 @@ void InstrumentClipView::performActualRender(uint32_t whichRows, RGB* image,
 	auto* sequencerMode = (clip && clip->hasSequencerMode()) ? clip->getSequencerMode() : nullptr;
 
 	// Sequencer mode owns every row: let it draw the whole grid
-	if (sequencerMode && sequencerMode->ownsAllNoteRows()
+	if (sequencerMode && sequencerMode->ownsAllNoteRows(clip)
 	    && sequencerMode->renderPads(whichRows, image, occupancyMask, xScroll, xZoom, renderWidth, imageWidth)) {
 		return;
 	}
@@ -7991,7 +7991,7 @@ void InstrumentClipView::performActualRender(uint32_t whichRows, RGB* image,
 			int32_t noteRowIndex = yDisplay + clip->yScroll;
 
 			// Hybrid kit-seq: generator rows are drawn by the mode, notes rows by the normal path
-			if (sequencerMode && sequencerMode->ownsNoteRow(noteRowIndex)) {
+			if (sequencerMode && sequencerMode->ownsNoteRow(clip, noteRowIndex)) {
 				sequencerMode->renderPads(1u << yDisplay, imageBase, occupancyMask, xScroll, xZoom, renderWidth,
 				                          imageWidth);
 				image += imageWidth;
