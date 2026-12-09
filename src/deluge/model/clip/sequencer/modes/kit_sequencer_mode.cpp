@@ -31,7 +31,6 @@
 #include "model/song/song.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
-#include "processing/engines/audio_engine.h"
 #include "storage/storage_manager.h"
 #include "util/functions.h"
 #include <algorithm>
@@ -52,7 +51,6 @@ constexpr int32_t kVelPad = 13;
 constexpr int32_t kFeelPad = 14;
 constexpr int32_t kFillPad = 15;
 constexpr int32_t kMaxStepsPerRow = 256;
-constexpr uint32_t kDoubleTapSamples = kSampleRate * 3 / 10; // 300 ms
 
 // ---- Tables ----
 
@@ -784,35 +782,30 @@ bool KitSequencerMode::renderPads(uint32_t whichRows, RGB* image,
 			}
 		}
 
-		// Fader
+		// Fader — each pad is a pair; lit = first of pair, tinted = second of pair
 		FaderTarget target = targetForRow(index);
+		RGB colour;
+		int32_t value;
+		bool hasValue;
 		if (target == FaderTarget::DENSITY) {
-			RGB colour = flashing ? tint(typeColour) : typeColour;
-			int32_t value = s.density;
-			for (int32_t i = 0; i < kFaderPads; i++) {
-				if (value > kFaderPads && i < value - kFaderPads) {
-					set(kFaderPadStart + i, tint(colour), true); // Upper half (Shift values)
-				}
-				else if (i < value) {
-					set(kFaderPadStart + i, colour, true);
-				}
-				else {
-					set(kFaderPadStart + i, dim(typeColour), false);
-				}
-			}
+			colour = flashing ? tint(typeColour) : typeColour;
+			value = s.density; // 1-16, 0 = off
+			hasValue = value > 0;
 		}
 		else {
-			RGB colour = target == FaderTarget::ROTATE ? kRotateColour
-			             : target == FaderTarget::VEL  ? kVelColour
-			                                           : kFeelColour;
-			int32_t value = target == FaderTarget::ROTATE ? s.rotate
-			                : target == FaderTarget::VEL  ? s.velProfile
-			                                              : s.feel;
-			for (int32_t i = 0; i < kFaderPads; i++) {
-				bool selected = (value % kFaderPads) == i;
-				set(kFaderPadStart + i, selected ? (value >= kFaderPads ? tint(colour) : colour) : dim(colour),
-				    selected);
-			}
+			colour = target == FaderTarget::ROTATE ? kRotateColour
+			         : target == FaderTarget::VEL  ? kVelColour
+			                                       : kFeelColour;
+			value = target == FaderTarget::ROTATE ? s.rotate
+			        : target == FaderTarget::VEL  ? s.velProfile
+			                                      : s.feel; // 0-15
+			hasValue = true;
+		}
+		int32_t selectedPad = target == FaderTarget::DENSITY ? (value - 1) / 2 : value / 2;
+		bool secondOfPair = target == FaderTarget::DENSITY ? (value % 2) == 0 : (value % 2) == 1;
+		for (int32_t i = 0; i < kFaderPads; i++) {
+			bool selected = hasValue && i == selectedPad;
+			set(kFaderPadStart + i, selected ? (secondOfPair ? tint(colour) : colour) : dim(colour), selected);
 		}
 
 		// Modifiers and fill
@@ -911,19 +904,7 @@ bool KitSequencerMode::handlePadPress(int32_t x, int32_t y, int32_t velocity) {
 
 	if (x < kFaderPadStart + kFaderPads) {
 		if (on) {
-			// Double-tap the same pad quickly: the upper half (value + 8)
-			uint32_t now = AudioEngine::audioSampleTimer;
-			bool doubleTap =
-			    lastFaderTapPad_ == x && lastFaderTapRow_ == index && (now - lastFaderTapTime_) < kDoubleTapSamples;
-			if (doubleTap) {
-				lastFaderTapPad_ = -1;
-			}
-			else {
-				lastFaderTapPad_ = static_cast<int8_t>(x);
-				lastFaderTapRow_ = static_cast<int8_t>(index);
-				lastFaderTapTime_ = now;
-			}
-			setFaderValue(clip, index, row, targetForRow(index), x - kFaderPadStart, doubleTap);
+			setFaderValue(clip, index, row, targetForRow(index), x - kFaderPadStart);
 		}
 		return true;
 	}
@@ -950,23 +931,43 @@ bool KitSequencerMode::handlePadPress(int32_t x, int32_t y, int32_t velocity) {
 }
 
 void KitSequencerMode::setFaderValue(InstrumentClip* clip, int32_t index, Row& row, FaderTarget target,
-                                     int32_t padIndex, bool upperHalf) {
-	int32_t value = padIndex + (upperHalf ? kFaderPads : 0); // 0-15
+                                     int32_t padIndex) {
 	RowSettings& s = row.settings;
+	// Each of the 8 pads owns a consecutive pair across the 16 values.
+	uint8_t odd = static_cast<uint8_t>(padIndex * 2 + 1);  // density 1,3,5…15
+	uint8_t even = static_cast<uint8_t>(padIndex * 2 + 2); // density 2,4,6…16
+	uint8_t low = static_cast<uint8_t>(padIndex * 2);      // rotate/vel/feel 0,2,4…14
+	uint8_t high = static_cast<uint8_t>(padIndex * 2 + 1); // rotate/vel/feel 1,3,5…15
+
 	switch (target) {
 	case FaderTarget::DENSITY:
-		// Tapping the current value clears the row (a double-tap always sets the upper value)
-		s.density = (!upperHalf && s.density == value + 1) ? 0 : static_cast<uint8_t>(value + 1);
+		// Tap: odd of the pair; again: even; again: off.
+		if (s.density == odd) {
+			s.density = even;
+		}
+		else if (s.density == even) {
+			s.density = 0;
+		}
+		else {
+			s.density = odd;
+		}
 		break;
 	case FaderTarget::ROTATE:
-		s.rotate = static_cast<uint8_t>(value);
-		break;
 	case FaderTarget::VEL:
-		s.velProfile = static_cast<uint8_t>(std::min<int32_t>(value, kNumVelProfiles - 1));
+	case FaderTarget::FEEL: {
+		uint8_t current = target == FaderTarget::ROTATE ? s.rotate : target == FaderTarget::VEL ? s.velProfile : s.feel;
+		uint8_t next = (current == low) ? high : low;
+		if (target == FaderTarget::ROTATE) {
+			s.rotate = next;
+		}
+		else if (target == FaderTarget::VEL) {
+			s.velProfile = std::min<uint8_t>(next, static_cast<uint8_t>(kNumVelProfiles - 1));
+		}
+		else {
+			s.feel = std::min<uint8_t>(next, static_cast<uint8_t>(kNumFeels - 1));
+		}
 		break;
-	case FaderTarget::FEEL:
-		s.feel = static_cast<uint8_t>(std::min<int32_t>(value, kNumFeels - 1));
-		break;
+	}
 	}
 	clip->expectEvent();
 	showRowInfo(clip, index, row, target);

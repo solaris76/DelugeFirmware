@@ -33,7 +33,8 @@ namespace deluge::model::clip::sequencer::modes {
  *
  * Layout per generator kit row (rows scroll with the vertical encoder, as in kit view):
  * - x0-x3:   Type, direct: Euclid, Random, Pattern, Roll. Tapping the lit type re-rolls a variation.
- * - x4-x11:  Fader (8 pads). Sets density unless a modifier is held. Double-tap pad n = value n + 8.
+ * - x4-x11:  Fader (8 pads). Each pad owns a pair: pad 1 = 1|2, pad 2 = 3|4, … pad 8 = 15|16.
+ *            Tap toggles within that pair (density: third tap on a pair = off). Modifiers remap.
  * - x12:     Hold: fader sets Rotate.
  * - x13:     Hold: fader sets Velocity profile (accents / dynamics).
  * - x14:     Hold: fader sets Feel (timing: swing / push / lazy / humanize).
@@ -133,10 +134,6 @@ private:
 	int32_t lastTick_ = -1; // Clip tick processed last time, -1 = not playing
 	int8_t heldModifierX_ = -1;
 	int8_t heldModifierRow_ = -1; // NoteRow index the modifier is held on
-	// Double-tap detection on the fader
-	int8_t lastFaderTapPad_ = -1;
-	int8_t lastFaderTapRow_ = -1;
-	uint32_t lastFaderTapTime_ = 0;
 
 	// Rows
 	void syncRows(InstrumentClip* clip);
@@ -161,8 +158,7 @@ private:
 	static bool clipIsPlaying(InstrumentClip* clip);
 
 	// UI
-	void setFaderValue(InstrumentClip* clip, int32_t index, Row& row, FaderTarget target, int32_t padIndex,
-	                   bool upperHalf);
+	void setFaderValue(InstrumentClip* clip, int32_t index, Row& row, FaderTarget target, int32_t padIndex);
 	void showRowInfo(InstrumentClip* clip, int32_t index, Row const& row, FaderTarget target);
 	void showGeneratorToggle(InstrumentClip* clip, int32_t index, Row const& row);
 	FaderTarget targetForRow(int32_t index) const;
