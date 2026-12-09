@@ -52,6 +52,45 @@ constexpr int32_t kFeelPad = 14;
 constexpr int32_t kFillPad = 15;
 constexpr int32_t kMaxStepsPerRow = 256;
 
+/// Pad 0↔values 1|2, pad 1↔3|4, … pad 7↔15|16 (density). No +8 bank jump.
+constexpr uint8_t faderPairLo1Based(int32_t pad) {
+	return static_cast<uint8_t>(pad * 2 + 1);
+}
+constexpr uint8_t faderPairHi1Based(int32_t pad) {
+	return static_cast<uint8_t>(pad * 2 + 2);
+}
+/// Same pairing for 0-15 params: pad 0↔0|1, pad 1↔2|3, …
+constexpr uint8_t faderPairLo0Based(int32_t pad) {
+	return static_cast<uint8_t>(pad * 2);
+}
+constexpr uint8_t faderPairHi0Based(int32_t pad) {
+	return static_cast<uint8_t>(pad * 2 + 1);
+}
+
+/// Density: lo → hi → off → lo. Other params: lo ↔ hi (entering from elsewhere starts at lo).
+uint8_t cycleFaderPair(uint8_t current, uint8_t lo, uint8_t hi, bool allowOff) {
+	if (current == lo) {
+		return hi;
+	}
+	if (allowOff && current == hi) {
+		return 0;
+	}
+	return lo;
+}
+
+int32_t faderPadFor1Based(uint8_t value) {
+	return value == 0 ? -1 : (value - 1) / 2;
+}
+int32_t faderPadFor0Based(uint8_t value) {
+	return value / 2;
+}
+bool faderValueIsHi1Based(uint8_t value) {
+	return value != 0 && (value % 2) == 0;
+}
+bool faderValueIsHi0Based(uint8_t value) {
+	return (value % 2) == 1;
+}
+
 // ---- Tables ----
 
 constexpr char const* kVelProfileNames[KitSequencerMode::kNumVelProfiles] = {
@@ -782,27 +821,29 @@ bool KitSequencerMode::renderPads(uint32_t whichRows, RGB* image,
 			}
 		}
 
-		// Fader — each pad is a pair; lit = first of pair, tinted = second of pair
+		// Fader — pad i owns consecutive pair; lit = lo, tinted = hi
 		FaderTarget target = targetForRow(index);
 		RGB colour;
-		int32_t value;
+		int32_t selectedPad;
+		bool secondOfPair;
 		bool hasValue;
 		if (target == FaderTarget::DENSITY) {
 			colour = flashing ? tint(typeColour) : typeColour;
-			value = s.density; // 1-16, 0 = off
-			hasValue = value > 0;
+			selectedPad = faderPadFor1Based(s.density);
+			secondOfPair = faderValueIsHi1Based(s.density);
+			hasValue = s.density > 0;
 		}
 		else {
 			colour = target == FaderTarget::ROTATE ? kRotateColour
 			         : target == FaderTarget::VEL  ? kVelColour
 			                                       : kFeelColour;
-			value = target == FaderTarget::ROTATE ? s.rotate
-			        : target == FaderTarget::VEL  ? s.velProfile
-			                                      : s.feel; // 0-15
+			uint8_t value = target == FaderTarget::ROTATE ? s.rotate
+			                : target == FaderTarget::VEL  ? s.velProfile
+			                                              : s.feel;
+			selectedPad = faderPadFor0Based(value);
+			secondOfPair = faderValueIsHi0Based(value);
 			hasValue = true;
 		}
-		int32_t selectedPad = target == FaderTarget::DENSITY ? (value - 1) / 2 : value / 2;
-		bool secondOfPair = target == FaderTarget::DENSITY ? (value % 2) == 0 : (value % 2) == 1;
 		for (int32_t i = 0; i < kFaderPads; i++) {
 			bool selected = hasValue && i == selectedPad;
 			set(kFaderPadStart + i, selected ? (secondOfPair ? tint(colour) : colour) : dim(colour), selected);
@@ -933,41 +974,26 @@ bool KitSequencerMode::handlePadPress(int32_t x, int32_t y, int32_t velocity) {
 void KitSequencerMode::setFaderValue(InstrumentClip* clip, int32_t index, Row& row, FaderTarget target,
                                      int32_t padIndex) {
 	RowSettings& s = row.settings;
-	// Each of the 8 pads owns a consecutive pair across the 16 values.
-	uint8_t odd = static_cast<uint8_t>(padIndex * 2 + 1);  // density 1,3,5…15
-	uint8_t even = static_cast<uint8_t>(padIndex * 2 + 2); // density 2,4,6…16
-	uint8_t low = static_cast<uint8_t>(padIndex * 2);      // rotate/vel/feel 0,2,4…14
-	uint8_t high = static_cast<uint8_t>(padIndex * 2 + 1); // rotate/vel/feel 1,3,5…15
+	padIndex = std::clamp<int32_t>(padIndex, 0, kFaderPads - 1);
 
 	switch (target) {
 	case FaderTarget::DENSITY:
-		// Tap: odd of the pair; again: even; again: off.
-		if (s.density == odd) {
-			s.density = even;
-		}
-		else if (s.density == even) {
-			s.density = 0;
-		}
-		else {
-			s.density = odd;
-		}
+		// Pad 0: 1 → 2 → off. Pad 1: 3 → 4 → off. …
+		s.density = cycleFaderPair(s.density, faderPairLo1Based(padIndex), faderPairHi1Based(padIndex), true);
 		break;
 	case FaderTarget::ROTATE:
-	case FaderTarget::VEL:
-	case FaderTarget::FEEL: {
-		uint8_t current = target == FaderTarget::ROTATE ? s.rotate : target == FaderTarget::VEL ? s.velProfile : s.feel;
-		uint8_t next = (current == low) ? high : low;
-		if (target == FaderTarget::ROTATE) {
-			s.rotate = next;
-		}
-		else if (target == FaderTarget::VEL) {
-			s.velProfile = std::min<uint8_t>(next, static_cast<uint8_t>(kNumVelProfiles - 1));
-		}
-		else {
-			s.feel = std::min<uint8_t>(next, static_cast<uint8_t>(kNumFeels - 1));
-		}
+		s.rotate = cycleFaderPair(s.rotate, faderPairLo0Based(padIndex), faderPairHi0Based(padIndex), false);
 		break;
-	}
+	case FaderTarget::VEL:
+		s.velProfile = std::min<uint8_t>(
+		    cycleFaderPair(s.velProfile, faderPairLo0Based(padIndex), faderPairHi0Based(padIndex), false),
+		    static_cast<uint8_t>(kNumVelProfiles - 1));
+		break;
+	case FaderTarget::FEEL:
+		s.feel =
+		    std::min<uint8_t>(cycleFaderPair(s.feel, faderPairLo0Based(padIndex), faderPairHi0Based(padIndex), false),
+		                      static_cast<uint8_t>(kNumFeels - 1));
+		break;
 	}
 	clip->expectEvent();
 	showRowInfo(clip, index, row, target);
