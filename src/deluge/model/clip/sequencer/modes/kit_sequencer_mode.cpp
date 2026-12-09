@@ -38,7 +38,6 @@
 #include <cstdio>
 #include <cstring>
 #include <limits>
-#include <string>
 
 namespace deluge::model::clip::sequencer::modes {
 
@@ -49,7 +48,7 @@ constexpr int32_t kTypePadEnd = 4;    // x0-x3
 constexpr int32_t kFaderPadStart = 4; // x4-x11
 constexpr int32_t kFaderPads = 8;
 constexpr int32_t kRotatePad = 12;
-constexpr int32_t kRatePad = 13;
+constexpr int32_t kVelPad = 13;
 constexpr int32_t kFeelPad = 14;
 constexpr int32_t kFillPad = 15;
 constexpr int32_t kMaxStepsPerRow = 256;
@@ -57,46 +56,24 @@ constexpr uint32_t kDoubleTapSamples = kSampleRate * 3 / 10; // 300 ms
 
 // ---- Tables ----
 
-struct Rate {
-	int32_t numerator; // Step length = a 16th * numerator / denominator
-	int32_t denominator;
-	char const* name;
-	char const* shortName;
-};
-constexpr Rate kRates[KitSequencerMode::kNumRates] = {
-    {4, 1, "1/4x", "R.25"}, {2, 1, "1/2x", "R.5"},     {1, 1, "1x", "R1"},      {1, 2, "2x", "R2"},
-    {1, 4, "4x", "R4"},     {2, 3, "TRIPLET", "TRIP"}, {3, 2, "DOTTED", "DOT"}, {1, 3, "3x", "R3"},
+constexpr char const* kVelProfileNames[KitSequencerMode::kNumVelProfiles] = {
+    "EVEN",   "SOFT",      "HARD", "DOWNBEAT", "BACKBEAT", "CRESC", "DIM",     "PULSE",
+    "GHOSTS", "SIDECHAIN", "CLUB", "BREAK",    "DYNAMIC",  "WAVE",  "SPLOTCH", "MAX",
 };
 
-enum class Accent : uint8_t { NONE, DOWNBEATS, OFFBEATS, GHOST };
-
+/// Timing only — accents / dynamics live in velocity profiles.
 struct Feel {
 	char const* name;
-	char const* shortName;
-	int8_t swing;     // Percent, 50 = straight (MPC-style: the second 16th of each pair lands at swing% of the pair)
-	int8_t shift;     // Percent of a step, negative = early (push), positive = late (lazy)
-	int8_t humanTime; // Random timing, +/- percent of a step, fresh every hit
+	int8_t swing;         // Percent, 50 = straight (MPC-style)
+	int8_t shift;         // Percent of a step; negative = early, positive = late
+	int8_t humanTime;     // Random timing, +/- percent of a step
 	int8_t humanVelocity; // Random velocity, +/- this much
-	Accent accent;
-	bool shuffleAccent; // Accent the downbeats too
 };
 constexpr Feel kFeels[KitSequencerMode::kNumFeels] = {
-    {"STRAIGHT", "STR", 50, 0, 0, 0, Accent::NONE, false},
-    {"SWING 54", "S54", 54, 0, 0, 0, Accent::NONE, false},
-    {"SWING 58", "S58", 58, 0, 0, 0, Accent::NONE, false},
-    {"SWING 62", "S62", 62, 0, 0, 0, Accent::NONE, false},
-    {"SWING 66", "S66", 66, 0, 0, 0, Accent::NONE, false},
-    {"PUSH", "PUSH", 50, -8, 0, 0, Accent::NONE, false},
-    {"LAZY", "LAZY", 50, 8, 0, 0, Accent::NONE, false},
-    {"HUMAN", "HUM", 50, 0, 6, 16, Accent::NONE, false},
-    {"SWING 71", "S71", 71, 0, 0, 0, Accent::NONE, false},
-    {"SHUFFLE", "SHUF", 62, 0, 0, 0, Accent::DOWNBEATS, true},
-    {"HUMAN+", "HUM+", 50, 0, 12, 30, Accent::NONE, false},
-    {"PUSH+HUMAN", "PU-H", 50, -8, 6, 16, Accent::NONE, false},
-    {"LAZY+HUMAN", "LA-H", 50, 8, 6, 16, Accent::NONE, false},
-    {"ACCENT DOWN", "ACCD", 50, 0, 0, 0, Accent::DOWNBEATS, false},
-    {"ACCENT OFF", "ACCO", 50, 0, 0, 0, Accent::OFFBEATS, false},
-    {"GHOST", "GHST", 50, 0, 0, 0, Accent::GHOST, false},
+    {"STR", 50, 0, 0, 0},   {"S54", 54, 0, 0, 0},    {"S58", 58, 0, 0, 0},    {"S62", 62, 0, 0, 0},
+    {"S66", 66, 0, 0, 0},   {"S71", 71, 0, 0, 0},    {"PUSH", 50, -8, 0, 0},  {"LAZY", 50, 8, 0, 0},
+    {"HUM", 50, 0, 6, 16},  {"HUM+", 50, 0, 12, 30}, {"PU-H", 50, -8, 6, 16}, {"LA-H", 50, 8, 6, 16},
+    {"SHUF", 62, 0, 4, 10}, {"RUSH", 50, -14, 0, 0}, {"DRAG", 50, 14, 0, 0},  {"LOOSE", 50, 0, 16, 40},
 };
 
 constexpr uint16_t steps(std::initializer_list<int> list) {
@@ -107,24 +84,24 @@ constexpr uint16_t steps(std::initializer_list<int> list) {
 	return mask;
 }
 
-/// Classic one-bar rows (16 steps), picked by the fader in Pattern mode.
+/// Classic one-bar rows (16 steps), sparse -> dense on the fader.
 constexpr uint16_t kPatterns[16] = {
-    steps({0, 4, 8, 12}),                             // 1 four on the floor
-    steps({4, 12}),                                   // 2 backbeat
-    steps({2, 6, 10, 14}),                            // 3 offbeat 8ths
-    steps({0, 2, 4, 6, 8, 10, 12, 14}),               // 4 8ths
-    0xFFFF,                                           // 5 16ths
-    steps({0, 6, 12}),                                // 6 tresillo
-    steps({0, 3, 6, 10, 12}),                         // 7 son clave 3-2
-    steps({0, 3, 7, 10, 12}),                         // 8 rumba clave
-    steps({0, 3, 6, 10, 13}),                         // 9 bossa
-    steps({0, 2, 10}),                                // 10 break kick
-    steps({4, 7, 9, 12, 15}),                         // 11 break snare
-    steps({0, 2, 3, 4, 6, 7, 8, 10, 11, 12, 14, 15}), // 12 gallop
-    steps({0, 3, 4, 7, 8, 11, 12, 15}),               // 13 shuffle hat
-    steps({0, 3, 8, 11}),                             // 14 syncopated
-    steps({8}),                                       // 15 half-time
-    steps({1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15}), // 16 all but the beats
+    steps({8}),                                       // 1  half-time (1)
+    steps({4, 12}),                                   // 2  backbeat (2)
+    steps({0, 6, 12}),                                // 3  tresillo (3)
+    steps({0, 2, 10}),                                // 4  break kick (3)
+    steps({0, 4, 8, 12}),                             // 5  four on the floor (4)
+    steps({2, 6, 10, 14}),                            // 6  offbeat 8ths (4)
+    steps({0, 3, 8, 11}),                             // 7  syncopated (4)
+    steps({0, 3, 6, 10, 12}),                         // 8  son clave (5)
+    steps({0, 3, 7, 10, 12}),                         // 9  rumba clave (5)
+    steps({0, 3, 6, 10, 13}),                         // 10 bossa (5)
+    steps({4, 7, 9, 12, 15}),                         // 11 break snare (5)
+    steps({0, 2, 4, 6, 8, 10, 12, 14}),               // 12 8ths (8)
+    steps({0, 3, 4, 7, 8, 11, 12, 15}),               // 13 shuffle hat (8)
+    steps({0, 2, 3, 4, 6, 7, 8, 10, 11, 12, 14, 15}), // 14 gallop (12)
+    steps({1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15}), // 15 all but the beats (12)
+    0xFFFF,                                           // 16 16ths (16)
 };
 
 constexpr RGB kTypeColours[4] = {
@@ -134,44 +111,10 @@ constexpr RGB kTypeColours[4] = {
     RGB{150, 255, 0}, // Roll: lime
 };
 constexpr char const* kTypeNames[4] = {"EUCLID", "RANDOM", "PATTERN", "ROLL"};
-constexpr char const* kTypeShortNames[4] = {"EUCL", "RAND", "PATT", "ROLL"};
-constexpr char const* kTypeTinyNames[4] = {"EU", "RA", "PA", "RO"};
 constexpr RGB kRotateColour{0, 70, 255};
-constexpr RGB kRateColour{0, 255, 70};
+constexpr RGB kVelColour{0, 255, 70};
 constexpr RGB kFeelColour{190, 0, 255};
 constexpr RGB kFillColour{255, 255, 255};
-
-// OLED popup lines are ~19 chars; keep names short and consistent with "..."
-constexpr size_t kOledNameChars = 8;
-
-void copyTruncated(char* dest, size_t destSize, char const* src, size_t maxChars) {
-	if (destSize == 0) {
-		return;
-	}
-	if (src == nullptr) {
-		dest[0] = 0;
-		return;
-	}
-	size_t len = strlen(src);
-	if (len <= maxChars) {
-		snprintf(dest, destSize, "%s", src);
-		return;
-	}
-	if (maxChars <= 3) {
-		snprintf(dest, destSize, "%.*s", (int)std::min(maxChars, destSize - 1), src);
-		return;
-	}
-	snprintf(dest, destSize, "%.*s...", (int)(maxChars - 3), src);
-}
-
-void fillRowName(char* dest, size_t destSize, NoteRow* noteRow, size_t maxChars = kOledNameChars) {
-	if (noteRow != nullptr && noteRow->drum != nullptr) {
-		copyTruncated(dest, destSize, noteRow->drum->getDrumName().c_str(), maxChars);
-	}
-	else {
-		snprintf(dest, destSize, "ROW");
-	}
-}
 
 RGB scaled(RGB c, int32_t numerator, int32_t denominator) {
 	return RGB{static_cast<uint8_t>(c.r * numerator / denominator), static_cast<uint8_t>(c.g * numerator / denominator),
@@ -309,7 +252,6 @@ void KitSequencerMode::syncRows(InstrumentClip* clip) {
 			next[i].noteOffAt = -1;
 			next[i].lastHitAt = -1;
 			next[i].pendingType = kNone;
-			next[i].pendingRate = kNone;
 			next[i].fill = false;
 		}
 	}
@@ -324,6 +266,18 @@ KitSequencerMode::Row* KitSequencerMode::rowFor(InstrumentClip* clip, int32_t no
 	return &rows_[noteRowIndex];
 }
 
+bool KitSequencerMode::rowShowsSeqUI(InstrumentClip* clip, Row const& row) const {
+	if (row.settings.generator == 0) {
+		return false;
+	}
+	// Affect Entire (CLIP TYPE → kit seq) arms every row as a generator. Only draw / own the
+	// ones that already have density (or fill) so silent rows keep a normal notes grid.
+	if (clip->affectEntire && row.settings.density == 0 && !row.fill) {
+		return false;
+	}
+	return true;
+}
+
 bool KitSequencerMode::ownsNoteRow(int32_t noteRowIndex) {
 	InstrumentClip* clip = getCurrentInstrumentClip();
 	if (!isKitClip(clip) || noteRowIndex < 0 || noteRowIndex >= kMaxRows) {
@@ -331,7 +285,7 @@ bool KitSequencerMode::ownsNoteRow(int32_t noteRowIndex) {
 	}
 	syncRows(clip);
 	Row* row = rowFor(clip, noteRowIndex);
-	return row != nullptr && row->settings.generator != 0;
+	return row != nullptr && rowShowsSeqUI(clip, *row);
 }
 
 bool KitSequencerMode::ownsAllNoteRows() {
@@ -342,7 +296,7 @@ bool KitSequencerMode::ownsAllNoteRows() {
 	syncRows(clip);
 	int32_t numRows = std::min<int32_t>(clip->noteRows.getNumElements(), kMaxRows);
 	for (int32_t i = 0; i < numRows; i++) {
-		if (rows_[i].settings.generator == 0) {
+		if (!rowShowsSeqUI(clip, rows_[i])) {
 			return false;
 		}
 	}
@@ -369,17 +323,7 @@ void KitSequencerMode::setRowGenerator(int32_t noteRowIndex, bool generator) {
 		char modelStackMemory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* modelStack =
 		    setupModelStackWithTimelineCounter(modelStackMemory, currentSong, clip);
-		if (row.noteOffAt >= 0) {
-			releaseRow(modelStack, clip, noteRowIndex, row);
-		}
-		row.fill = false;
-		row.pendingType = kNone;
-		row.pendingRate = kNone;
-		row.lastHitAt = -1;
-		if (heldModifierRow_ == noteRowIndex) {
-			heldModifierX_ = -1;
-			heldModifierRow_ = -1;
-		}
+		disarmGeneratorRow(modelStack, clip, noteRowIndex, row);
 	}
 	showGeneratorToggle(clip, noteRowIndex, row);
 	uiNeedsRendering(&instrumentClipView, 0xFFFFFFFF, 0);
@@ -417,17 +361,7 @@ void KitSequencerMode::enableOnlyRow(int32_t noteRowIndex) {
 		}
 		row.settings.generator = next;
 		if (next == 0) {
-			if (row.noteOffAt >= 0) {
-				releaseRow(modelStack, clip, i, row);
-			}
-			row.fill = false;
-			row.pendingType = kNone;
-			row.pendingRate = kNone;
-			row.lastHitAt = -1;
-			if (heldModifierRow_ == i) {
-				heldModifierX_ = -1;
-				heldModifierRow_ = -1;
-			}
+			disarmGeneratorRow(modelStack, clip, i, row);
 		}
 	}
 
@@ -453,29 +387,92 @@ bool KitSequencerMode::anyGeneratorRows() {
 	return false;
 }
 
+void KitSequencerMode::disarmGeneratorRow(ModelStackWithTimelineCounter* modelStack, InstrumentClip* clip,
+                                          int32_t index, Row& row) {
+	if (row.noteOffAt >= 0) {
+		releaseRow(modelStack, clip, index, row);
+	}
+	row.fill = false;
+	row.pendingType = kNone;
+	row.lastHitAt = -1;
+	if (heldModifierRow_ == index) {
+		heldModifierX_ = -1;
+		heldModifierRow_ = -1;
+	}
+}
+
 void KitSequencerMode::showGeneratorToggle(InstrumentClip* clip, int32_t index, Row const& row) {
+	(void)clip;
+	(void)index;
 	if (display == nullptr) {
 		return;
 	}
-	if (!display->haveOLED()) {
-		display->displayPopup(row.settings.generator ? "KSEQ" : "NOTE");
-		return;
-	}
-	char name[16];
-	fillRowName(name, sizeof(name), clip->noteRows.getElement(index));
-	char buffer[32];
-	snprintf(buffer, sizeof(buffer), "%s\n%s", name, row.settings.generator ? "SEQ" : "NOTES");
-	display->popupTextTemporary(buffer);
+	display->displayPopup(row.settings.generator ? "SEQ" : "NOTES");
 }
 
 int32_t KitSequencerMode::rowLengthTicks(InstrumentClip* clip, NoteRow* noteRow) {
 	return noteRow->loopLengthIfIndependent ? noteRow->loopLengthIfIndependent : clip->loopLength;
 }
+int32_t KitSequencerMode::stepTicks() {
+	return std::max<int32_t>(1, static_cast<int32_t>(currentSong->getSixteenthNoteLength()));
+}
 
-int32_t KitSequencerMode::stepTicks(uint8_t rate) {
-	Rate const& r = kRates[std::min<int32_t>(rate, kNumRates - 1)];
-	int32_t sixteenth = static_cast<int32_t>(currentSong->getSixteenthNoteLength());
-	return std::max<int32_t>(1, sixteenth * r.numerator / r.denominator);
+uint8_t KitSequencerMode::applyVelProfile(uint8_t profile, int32_t step, int32_t numSteps, uint8_t baseVelocity) {
+	int32_t i = ((step % 16) + 16) % 16;
+	int32_t phase = numSteps > 1 ? (step * 100) / (numSteps - 1) : 0;
+	int32_t v = baseVelocity;
+	switch (std::min<int32_t>(profile, kNumVelProfiles - 1)) {
+	case 0:
+		break;
+	case 1:
+		v = v * 70 / 100;
+		break;
+	case 2:
+		v = v * 120 / 100;
+		break;
+	case 3:
+		v = (i % 4 == 0) ? v * 125 / 100 : v * 75 / 100;
+		break;
+	case 4:
+		v = (i == 4 || i == 12) ? v * 130 / 100 : v * 80 / 100;
+		break;
+	case 5:
+		v = 50 + (v * phase) / 100;
+		break;
+	case 6:
+		v = v - (v * phase) / 150;
+		break;
+	case 7:
+		v = (i % 2 == 0) ? v * 120 / 100 : v * 70 / 100;
+		break;
+	case 8:
+		v = (i % 4 == 0) ? v : v * 40 / 100;
+		break;
+	case 9:
+		v = (i % 4 == 0) ? v * 125 / 100 : (i % 4 == 1) ? v * 55 / 100 : v * 90 / 100;
+		break;
+	case 10:
+		v = (i % 4 == 0) ? 120 : (i % 2 == 0) ? 95 : 70;
+		break;
+	case 11:
+		v = (i == 4 || i == 12) ? 127 : (i == 7 || i == 15) ? 90 : 65;
+		break;
+	case 12:
+		v = (i % 4 == 0) ? 127 : v * 45 / 100;
+		break;
+	case 13:
+		v = 60 + (40 * (8 - std::abs(8 - i))) / 8;
+		break;
+	case 14:
+		v = 50 + static_cast<int32_t>((mix(0xA5, step, profile) % 78));
+		break;
+	case 15:
+		v = 127;
+		break;
+	default:
+		break;
+	}
+	return static_cast<uint8_t>(std::clamp<int32_t>(v, 1, 127));
 }
 
 int32_t KitSequencerMode::numSteps(int32_t rowLength, int32_t step) {
@@ -505,7 +502,7 @@ int32_t KitSequencerMode::hitsForStep(Row const& row, int32_t step, int32_t numS
 	case GenType::PATTERN: {
 		uint16_t mask = kPatterns[std::min<int32_t>(density, 16) - 1];
 		if (row.fill) {
-			mask |= kPatterns[3]; // Add 8ths
+			mask |= kPatterns[11]; // Add 8ths
 		}
 		return (mask >> (index % 16)) & 1;
 	}
@@ -523,7 +520,7 @@ int32_t KitSequencerMode::hitsForStep(Row const& row, int32_t step, int32_t numS
 template <typename F>
 void KitSequencerMode::forEachEvent(Row const& row, int32_t rowLength, int32_t from, int32_t to, F&& callback) const {
 	RowSettings const& s = row.settings;
-	int32_t step = stepTicks(s.rate);
+	int32_t step = stepTicks();
 	int32_t numberOfSteps = numSteps(rowLength, step);
 	Feel const& feel = kFeels[std::min<int32_t>(s.feel, kNumFeels - 1)];
 
@@ -547,28 +544,12 @@ void KitSequencerMode::forEachEvent(Row const& row, int32_t rowLength, int32_t f
 			if (ratchets <= 0) {
 				continue;
 			}
+			velocity = applyVelProfile(s.velProfile, i, numberOfSteps, velocity);
 
-			// Feel: swing, push/lazy and fresh-per-hit humanize
+			// Feel: swing, push/lazy, humanize
 			uint32_t hash = mix(s.seed, cycle, i);
 			int32_t offset = shift + ((i & 1) ? swingDelay : 0) + jitter(hash, humanTime);
-
-			int32_t v = velocity;
-			bool beat = (i % 4) == 0;
-			bool offbeat = (i % 4) == 2;
-			switch (feel.accent) {
-			case Accent::DOWNBEATS:
-				v = beat ? v * 120 / 100 : v * 85 / 100;
-				break;
-			case Accent::OFFBEATS:
-				v = offbeat ? v * 120 / 100 : v * 85 / 100;
-				break;
-			case Accent::GHOST:
-				v = (i & 1) ? v * 45 / 100 : v;
-				break;
-			default:
-				break;
-			}
-			v += jitter(hash >> 8, feel.humanVelocity);
+			int32_t v = velocity + jitter(hash >> 8, feel.humanVelocity);
 
 			int32_t spacing = std::max<int32_t>(1, step / ratchets);
 			int32_t gate = std::max<int32_t>(1, std::min(step / 2, spacing / 2));
@@ -671,17 +652,11 @@ int32_t KitSequencerMode::processPlayback(void* modelStackPtr, int32_t absoluteP
 			continue;
 		}
 
-		// Type and rate changes wait for the row's loop start
-		bool hasPendingChange = row.pendingType != kNone || row.pendingRate != kNone;
+		// Type changes wait for the row's loop start
+		bool hasPendingChange = row.pendingType != kNone;
 		if (hasPendingChange && now / rowLength != row.queuedCycle) {
-			if (row.pendingType != kNone) {
-				row.settings.type = row.pendingType;
-			}
-			if (row.pendingRate != kNone) {
-				row.settings.rate = row.pendingRate;
-			}
+			row.settings.type = row.pendingType;
 			row.pendingType = kNone;
-			row.pendingRate = kNone;
 			hasPendingChange = false;
 			needsRender = true;
 		}
@@ -702,7 +677,7 @@ int32_t KitSequencerMode::processPlayback(void* modelStackPtr, int32_t absoluteP
 			});
 
 			// Next hit: look one step or so ahead first, then a couple of row cycles
-			int32_t step = stepTicks(row.settings.rate);
+			int32_t step = stepTicks();
 			int32_t nextHit = kNever;
 			auto keepEarliest = [&](Event const& event) { nextHit = std::min(nextHit, event.tick); };
 			forEachEvent(row, rowLength, now, now + 2 * step, keepEarliest);
@@ -718,7 +693,7 @@ int32_t KitSequencerMode::processPlayback(void* modelStackPtr, int32_t absoluteP
 		if (hasPendingChange) {
 			next = std::min(next, (now / rowLength + 1) * rowLength);
 		}
-		int32_t flashEnd = row.lastHitAt + stepTicks(row.settings.rate) / 2;
+		int32_t flashEnd = row.lastHitAt + stepTicks() / 2;
 		if (row.lastHitAt >= 0 && flashEnd > now) {
 			next = std::min(next, flashEnd);
 		}
@@ -772,8 +747,8 @@ bool KitSequencerMode::renderPads(uint32_t whichRows, RGB* image,
 		}
 		int32_t index = y + clip->yScroll;
 		Row* rowPointer = rowFor(clip, index);
-		if (rowPointer == nullptr || rowPointer->settings.generator == 0) {
-			continue; // Notes rows are drawn by the normal clip view
+		if (rowPointer == nullptr || !rowShowsSeqUI(clip, *rowPointer)) {
+			continue; // Notes / silent Affect Entire rows: normal clip view
 		}
 		RGB* line = &image[y * imageWidth];
 		for (int32_t x = 0; x < kDisplayWidth; x++) {
@@ -786,7 +761,7 @@ bool KitSequencerMode::renderPads(uint32_t whichRows, RGB* image,
 		RowSettings const& s = row.settings;
 		uint8_t shownType = row.pendingType != kNone ? row.pendingType : s.type;
 		RGB typeColour = kTypeColours[shownType % 4];
-		bool flashing = now >= 0 && row.lastHitAt >= 0 && now - row.lastHitAt < stepTicks(s.rate) / 2;
+		bool flashing = now >= 0 && row.lastHitAt >= 0 && now - row.lastHitAt < stepTicks() / 2;
 
 		auto set = [&](int32_t x, RGB colour, bool lit) {
 			line[x] = colour;
@@ -828,10 +803,10 @@ bool KitSequencerMode::renderPads(uint32_t whichRows, RGB* image,
 		}
 		else {
 			RGB colour = target == FaderTarget::ROTATE ? kRotateColour
-			             : target == FaderTarget::RATE ? kRateColour
+			             : target == FaderTarget::VEL  ? kVelColour
 			                                           : kFeelColour;
 			int32_t value = target == FaderTarget::ROTATE ? s.rotate
-			                : target == FaderTarget::RATE ? (row.pendingRate != kNone ? row.pendingRate : s.rate)
+			                : target == FaderTarget::VEL  ? s.velProfile
 			                                              : s.feel;
 			for (int32_t i = 0; i < kFaderPads; i++) {
 				bool selected = (value % kFaderPads) == i;
@@ -844,8 +819,8 @@ bool KitSequencerMode::renderPads(uint32_t whichRows, RGB* image,
 		bool modifierHeldHere = heldModifierRow_ == index;
 		set(kRotatePad, modifierHeldHere && heldModifierX_ == kRotatePad ? kRotateColour : dim(kRotateColour),
 		    modifierHeldHere && heldModifierX_ == kRotatePad);
-		set(kRatePad, modifierHeldHere && heldModifierX_ == kRatePad ? kRateColour : dim(kRateColour),
-		    modifierHeldHere && heldModifierX_ == kRatePad);
+		set(kVelPad, modifierHeldHere && heldModifierX_ == kVelPad ? kVelColour : dim(kVelColour),
+		    modifierHeldHere && heldModifierX_ == kVelPad);
 		set(kFeelPad, modifierHeldHere && heldModifierX_ == kFeelPad ? kFeelColour : dim(kFeelColour),
 		    modifierHeldHere && heldModifierX_ == kFeelPad);
 		set(kFillPad, row.fill ? kFillColour : dim(kFillColour), row.fill);
@@ -867,8 +842,8 @@ KitSequencerMode::FaderTarget KitSequencerMode::targetForRow(int32_t index) cons
 	switch (heldModifierX_) {
 	case kRotatePad:
 		return FaderTarget::ROTATE;
-	case kRatePad:
-		return FaderTarget::RATE;
+	case kVelPad:
+		return FaderTarget::VEL;
 	case kFeelPad:
 		return FaderTarget::FEEL;
 	default:
@@ -900,8 +875,8 @@ bool KitSequencerMode::handlePadPress(int32_t x, int32_t y, int32_t velocity) {
 	if (rowPointer == nullptr) {
 		return true;
 	}
-	if (rowPointer->settings.generator == 0) {
-		return false; // Notes row: normal grid editing
+	if (!rowShowsSeqUI(clip, *rowPointer)) {
+		return false; // Notes / silent Affect Entire row: normal grid editing
 	}
 	Row& row = *rowPointer;
 	bool on = velocity > 0;
@@ -916,7 +891,7 @@ bool KitSequencerMode::handlePadPress(int32_t x, int32_t y, int32_t velocity) {
 			row.settings.seed = static_cast<uint16_t>(random(65534) + 1);
 			if (static_cast<GenType>(current) == GenType::EUCLID) {
 				NoteRow* noteRow = clip->noteRows.getElement(index);
-				int32_t n = numSteps(rowLengthTicks(clip, noteRow), stepTicks(row.settings.rate));
+				int32_t n = numSteps(rowLengthTicks(clip, noteRow), stepTicks());
 				row.settings.rotate = static_cast<uint8_t>(random(std::min<int32_t>(n, 16) - 1));
 			}
 		}
@@ -953,7 +928,7 @@ bool KitSequencerMode::handlePadPress(int32_t x, int32_t y, int32_t velocity) {
 		return true;
 	}
 
-	if (x == kRotatePad || x == kRatePad || x == kFeelPad) {
+	if (x == kRotatePad || x == kVelPad || x == kFeelPad) {
 		if (on) {
 			heldModifierX_ = static_cast<int8_t>(x);
 			heldModifierRow_ = static_cast<int8_t>(index);
@@ -986,19 +961,9 @@ void KitSequencerMode::setFaderValue(InstrumentClip* clip, int32_t index, Row& r
 	case FaderTarget::ROTATE:
 		s.rotate = static_cast<uint8_t>(value);
 		break;
-	case FaderTarget::RATE: {
-		uint8_t rate = static_cast<uint8_t>(std::min<int32_t>(value, kNumRates - 1));
-		if (clipIsPlaying(clip)) {
-			NoteRow* noteRow = clip->noteRows.getElement(index);
-			row.pendingRate = rate;
-			row.queuedCycle = currentClipTick(clip) / std::max<int32_t>(1, rowLengthTicks(clip, noteRow));
-		}
-		else {
-			s.rate = rate;
-			row.pendingRate = kNone;
-		}
+	case FaderTarget::VEL:
+		s.velProfile = static_cast<uint8_t>(std::min<int32_t>(value, kNumVelProfiles - 1));
 		break;
-	}
 	case FaderTarget::FEEL:
 		s.feel = static_cast<uint8_t>(std::min<int32_t>(value, kNumFeels - 1));
 		break;
@@ -1006,89 +971,62 @@ void KitSequencerMode::setFaderValue(InstrumentClip* clip, int32_t index, Row& r
 	clip->expectEvent();
 	showRowInfo(clip, index, row, target);
 }
-
 void KitSequencerMode::showRowInfo(InstrumentClip* clip, int32_t index, Row const& row, FaderTarget target) {
 	if (display == nullptr) {
 		return;
 	}
 	RowSettings const& s = row.settings;
 	uint8_t type = row.pendingType != kNone ? row.pendingType : s.type;
-	uint8_t rate = row.pendingRate != kNone ? row.pendingRate : s.rate;
 	NoteRow* noteRow = clip->noteRows.getElement(index);
-	int32_t n = numSteps(rowLengthTicks(clip, noteRow), stepTicks(rate));
+	int32_t n = numSteps(rowLengthTicks(clip, noteRow), stepTicks());
 
-	if (!display->haveOLED()) {
-		char buffer[8];
-		switch (target) {
-		case FaderTarget::ROTATE:
-			snprintf(buffer, sizeof(buffer), "ROT%d", s.rotate);
-			break;
-		case FaderTarget::RATE:
-			snprintf(buffer, sizeof(buffer), "%s", kRates[rate].shortName);
-			break;
-		case FaderTarget::FEEL:
-			snprintf(buffer, sizeof(buffer), "%s", kFeels[s.feel].shortName);
-			break;
-		default:
-			if (s.density == 0) {
-				snprintf(buffer, sizeof(buffer), "OFF");
-			}
-			else {
-				snprintf(buffer, sizeof(buffer), "%c%d", kTypeShortNames[type % 4][0], s.density);
-			}
-			break;
-		}
-		display->displayPopup(buffer);
-		return;
-	}
-
-	char name[16];
-	fillRowName(name, sizeof(name), noteRow);
-
-	char value[20];
+	char label[20];
 	switch (target) {
 	case FaderTarget::ROTATE:
-		snprintf(value, sizeof(value), "ROT %d/%d", s.rotate, (int)n);
+		snprintf(label, sizeof(label), "ROTATE %d", s.rotate);
 		break;
-	case FaderTarget::RATE:
-		snprintf(value, sizeof(value), "%s", kRates[rate].name);
+	case FaderTarget::VEL:
+		snprintf(label, sizeof(label), "VEL %s",
+		         kVelProfileNames[std::min<int32_t>(s.velProfile, kNumVelProfiles - 1)]);
 		break;
 	case FaderTarget::FEEL:
-		snprintf(value, sizeof(value), "%s", kFeels[s.feel].shortName);
+		snprintf(label, sizeof(label), "FEEL %s", kFeels[std::min<int32_t>(s.feel, kNumFeels - 1)].name);
 		break;
 	default:
 		if (s.density == 0) {
-			snprintf(value, sizeof(value), "OFF");
+			snprintf(label, sizeof(label), "%s OFF", kTypeNames[type % 4]);
 		}
 		else {
 			switch (static_cast<GenType>(type)) {
 			case GenType::EUCLID:
-				snprintf(value, sizeof(value), "%d/%d", (int)std::min<int32_t>(s.density, n), (int)n);
+				snprintf(label, sizeof(label), "EUCLID %d/%d", (int)std::min<int32_t>(s.density, n), (int)n);
 				break;
 			case GenType::RANDOM:
-				snprintf(value, sizeof(value), "%d%%", s.density * 100 / 16);
+				snprintf(label, sizeof(label), "RANDOM %d%%", s.density * 100 / 16);
 				break;
 			case GenType::PATTERN:
-				snprintf(value, sizeof(value), "P%d", s.density);
+				snprintf(label, sizeof(label), "PATTERN %d", s.density);
 				break;
 			default:
-				snprintf(value, sizeof(value), "x%d", (int)std::min<int32_t>(s.density, 8));
+				snprintf(label, sizeof(label), "ROLL x%d", (int)std::min<int32_t>(s.density, 8));
 				break;
 			}
 		}
 		break;
 	}
 
+	if (!display->haveOLED()) {
+		display->displayPopup(label);
+		return;
+	}
+
 	Row preview = row;
 	preview.settings.type = type;
-	preview.settings.rate = rate;
 	char pattern[17];
 	patternString(preview, n, pattern, sizeof(pattern));
 
-	// Two tidy lines (+ pattern): "KickB... EU>" / "8/16" / "x.x.x...."
-	char buffer[48];
-	snprintf(buffer, sizeof(buffer), "%s %s%s\n%s\n%s", name, kTypeTinyNames[type % 4],
-	         (row.pendingType != kNone || row.pendingRate != kNone) ? ">" : "", value, pattern);
+	char buffer[40];
+	snprintf(buffer, sizeof(buffer), "%s%s\n%s", label, row.pendingType != kNone ? ">" : "", pattern);
 	display->popupTextTemporary(buffer);
 }
 
@@ -1114,7 +1052,6 @@ bool KitSequencerMode::recallScene(const void* buffer, size_t size) {
 	for (int32_t i = 0; i < kMaxRows; i++) {
 		rows_[i].settings = in[i];
 		rows_[i].pendingType = kNone;
-		rows_[i].pendingRate = kNone;
 	}
 	return true;
 }
@@ -1137,7 +1074,7 @@ void KitSequencerMode::writeToFile(Serializer& writer, bool includeScenes) {
 		d[0] = rows_[i].pendingType != kNone ? rows_[i].pendingType : s.type;
 		d[1] = s.density;
 		d[2] = s.rotate;
-		d[3] = rows_[i].pendingRate != kNone ? rows_[i].pendingRate : s.rate;
+		d[3] = s.velProfile;
 		d[4] = s.feel;
 		d[5] = static_cast<uint8_t>(s.seed & 0xFF);
 		d[6] = static_cast<uint8_t>(s.seed >> 8);
@@ -1178,13 +1115,12 @@ Error KitSequencerMode::readFromFile(Deserializer& reader) {
 		row.settings.type = d[0] < static_cast<uint8_t>(GenType::NUM) ? d[0] : 0;
 		row.settings.density = std::min<uint8_t>(d[1], 16);
 		row.settings.rotate = std::min<uint8_t>(d[2], 15);
-		row.settings.rate = d[3] < kNumRates ? d[3] : 2;
+		row.settings.velProfile = d[3] < kNumVelProfiles ? d[3] : 0;
 		row.settings.feel = d[4] < kNumFeels ? d[4] : 0;
 		row.settings.seed = static_cast<uint16_t>(d[5] | (d[6] << 8));
 		row.settings.generator = (d[7] & 1) ? 0 : 1;
 		row.bindByIndex = true;
 	}
-	numRowsLoaded_ = numRows;
 	lastTick_ = -1;
 	return Error::NONE;
 }
@@ -1200,7 +1136,6 @@ bool KitSequencerMode::copyFrom(SequencerMode* other) {
 		rows_[i].drum = source->rows_[i].drum;
 		rows_[i].bindByIndex = source->rows_[i].bindByIndex;
 	}
-	numRowsLoaded_ = source->numRowsLoaded_;
 	lastTick_ = -1;
 	return true;
 }

@@ -35,8 +35,8 @@ namespace deluge::model::clip::sequencer::modes {
  * - x0-x3:   Type, direct: Euclid, Random, Pattern, Roll. Tapping the lit type re-rolls a variation.
  * - x4-x11:  Fader (8 pads). Sets density unless a modifier is held. Double-tap pad n = value n + 8.
  * - x12:     Hold: fader sets Rotate.
- * - x13:     Hold: fader sets Rate.
- * - x14:     Hold: fader sets Feel (swing / push / lazy / humanize / accents).
+ * - x13:     Hold: fader sets Velocity profile (accents / dynamics).
+ * - x14:     Hold: fader sets Feel (timing: swing / push / lazy / humanize).
  * - x15:     Hold: Fill.
  * - Sidebar: normal kit audition and mute. Hold audition + turn <> to set the row's length (normal Deluge gesture).
  * - Learn + audition: toggle that row between generator and normal notes.
@@ -91,17 +91,17 @@ public:
 	enum class GenType : uint8_t { EUCLID, RANDOM, PATTERN, ROLL, NUM };
 
 	static constexpr int32_t kMaxRows = 64;
-	static constexpr int32_t kNumRates = 8;
+	static constexpr int32_t kNumVelProfiles = 16;
 	static constexpr int32_t kNumFeels = 16;
 	static constexpr uint8_t kNone = 0xFF;
 
 	/// Saved settings for one kit row.
 	struct RowSettings {
 		uint8_t type = static_cast<uint8_t>(GenType::EUCLID);
-		uint8_t density = 0; // 0 = silent, 1-16
-		uint8_t rotate = 0;  // 0-15
-		uint8_t rate = 2;    // Index into the rate table, 2 = 1x
-		uint8_t feel = 0;    // Index into the feel table, 0 = straight
+		uint8_t density = 0;    // 0 = silent, 1-16
+		uint8_t rotate = 0;     // 0-15
+		uint8_t velProfile = 0; // Index into the velocity profile table
+		uint8_t feel = 0;       // Index into the feel table, 0 = straight
 		uint16_t seed = 1;
 		uint8_t generator = 1; // 1 = kit-seq generator, 0 = normal notes for this row
 	};
@@ -113,7 +113,6 @@ public:
 		bool bindByIndex = false; // Loaded from a file before the kit's drums existed
 		// Changes that wait for the row's next loop start
 		uint8_t pendingType = kNone;
-		uint8_t pendingRate = kNone;
 		int32_t queuedCycle = 0;
 		// Playback
 		bool fill = false;
@@ -122,7 +121,7 @@ public:
 	};
 
 private:
-	enum class FaderTarget : uint8_t { DENSITY, ROTATE, RATE, FEEL };
+	enum class FaderTarget : uint8_t { DENSITY, ROTATE, VEL, FEEL };
 
 	struct Event {
 		int32_t tick;
@@ -131,7 +130,6 @@ private:
 	};
 
 	std::array<Row, kMaxRows> rows_{};
-	int32_t numRowsLoaded_ = 0;
 	int32_t lastTick_ = -1; // Clip tick processed last time, -1 = not playing
 	int8_t heldModifierX_ = -1;
 	int8_t heldModifierRow_ = -1; // NoteRow index the modifier is held on
@@ -143,9 +141,11 @@ private:
 	// Rows
 	void syncRows(InstrumentClip* clip);
 	Row* rowFor(InstrumentClip* clip, int32_t noteRowIndex);
+	bool rowShowsSeqUI(InstrumentClip* clip, Row const& row) const;
 	static int32_t rowLengthTicks(InstrumentClip* clip, NoteRow* noteRow);
-	static int32_t stepTicks(uint8_t rate);
+	static int32_t stepTicks();
 	static int32_t numSteps(int32_t rowLength, int32_t step);
+	static uint8_t applyVelProfile(uint8_t profile, int32_t step, int32_t numSteps, uint8_t baseVelocity);
 
 	// Generators
 	int32_t hitsForStep(Row const& row, int32_t step, int32_t numSteps, uint8_t& velocity) const;
@@ -167,6 +167,7 @@ private:
 	void showGeneratorToggle(InstrumentClip* clip, int32_t index, Row const& row);
 	FaderTarget targetForRow(int32_t index) const;
 	bool toggleGenerator(InstrumentClip* clip, int32_t index);
+	void disarmGeneratorRow(ModelStackWithTimelineCounter* modelStack, InstrumentClip* clip, int32_t index, Row& row);
 };
 
 } // namespace deluge::model::clip::sequencer::modes
