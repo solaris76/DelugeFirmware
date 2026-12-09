@@ -2117,10 +2117,14 @@ ActionResult InstrumentClipView::padAction(int32_t x, int32_t y, int32_t velocit
 		// Regular edit-pad action
 		else {
 doRegularEditPadActionProbably:
-			// Sequencer modes own the grid: a pad they passed on (e.g. Shift + pad that wasn't a shortcut) must not
-			// edit the clip's hidden notes
+			// Sequencer modes that own this row: a pad they passed on must not edit hidden notes underneath.
+			// Hybrid kit-seq notes rows are not owned — allow normal edit / record there.
 			if (clip && clip->hasSequencerMode()) {
-				return ActionResult::DEALT_WITH;
+				auto* mode = clip->getSequencerMode();
+				int32_t noteRowIndex = y + clip->yScroll;
+				if (mode && mode->ownsNoteRow(noteRowIndex)) {
+					return ActionResult::DEALT_WITH;
+				}
 			}
 			if (isUIModeWithinRange(editPadActionUIModes)) {
 				editPadAction(velocity, y, x, currentSong->xZoom[NAVIGATION_CLIP]);
@@ -7950,21 +7954,30 @@ void InstrumentClipView::performActualRender(uint32_t whichRows, RGB* image,
                                              bool drawUndefinedArea) {
 	InstrumentClip* clip = getCurrentInstrumentClip();
 
-	// Check if clip has an active sequencer mode that wants to handle rendering
-	if (clip && clip->hasSequencerMode()) {
-		auto* sequencerMode = clip->getSequencerMode();
-		if (sequencerMode
-		    && sequencerMode->renderPads(whichRows, image, occupancyMask, xScroll, xZoom, renderWidth, imageWidth)) {
-			return; // Sequencer mode handled the rendering
-		}
+	auto* sequencerMode = (clip && clip->hasSequencerMode()) ? clip->getSequencerMode() : nullptr;
+
+	// Sequencer mode owns every row: let it draw the whole grid
+	if (sequencerMode && sequencerMode->ownsAllNoteRows()
+	    && sequencerMode->renderPads(whichRows, image, occupancyMask, xScroll, xZoom, renderWidth, imageWidth)) {
+		return;
 	}
 
 	char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
+	RGB* imageBase = image;
 
 	for (int32_t yDisplay = 0; yDisplay < kDisplayHeight; yDisplay++) {
 
 		if (whichRows & (1 << yDisplay)) {
+			int32_t noteRowIndex = yDisplay + clip->yScroll;
+
+			// Hybrid kit-seq: generator rows are drawn by the mode, notes rows by the normal path
+			if (sequencerMode && sequencerMode->ownsNoteRow(noteRowIndex)) {
+				sequencerMode->renderPads(1u << yDisplay, imageBase, occupancyMask, xScroll, xZoom, renderWidth,
+				                          imageWidth);
+				image += imageWidth;
+				continue;
+			}
 
 			ModelStackWithNoteRow* modelStackWithNoteRow = clip->getNoteRowOnScreen(yDisplay, modelStack);
 

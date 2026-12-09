@@ -16,16 +16,20 @@
  */
 
 #include "model/clip/sequencer/modes/kit_sequencer_mode.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_view.h"
+#include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
+#include "model/iterance/iterance.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
+#include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/storage_manager.h"
@@ -131,10 +135,43 @@ constexpr RGB kTypeColours[4] = {
 };
 constexpr char const* kTypeNames[4] = {"EUCLID", "RANDOM", "PATTERN", "ROLL"};
 constexpr char const* kTypeShortNames[4] = {"EUCL", "RAND", "PATT", "ROLL"};
+constexpr char const* kTypeTinyNames[4] = {"EU", "RA", "PA", "RO"};
 constexpr RGB kRotateColour{0, 70, 255};
 constexpr RGB kRateColour{0, 255, 70};
 constexpr RGB kFeelColour{190, 0, 255};
 constexpr RGB kFillColour{255, 255, 255};
+
+// OLED popup lines are ~19 chars; keep names short and consistent with "..."
+constexpr size_t kOledNameChars = 8;
+
+void copyTruncated(char* dest, size_t destSize, char const* src, size_t maxChars) {
+	if (destSize == 0) {
+		return;
+	}
+	if (src == nullptr) {
+		dest[0] = 0;
+		return;
+	}
+	size_t len = strlen(src);
+	if (len <= maxChars) {
+		snprintf(dest, destSize, "%s", src);
+		return;
+	}
+	if (maxChars <= 3) {
+		snprintf(dest, destSize, "%.*s", (int)std::min(maxChars, destSize - 1), src);
+		return;
+	}
+	snprintf(dest, destSize, "%.*s...", (int)(maxChars - 3), src);
+}
+
+void fillRowName(char* dest, size_t destSize, NoteRow* noteRow, size_t maxChars = kOledNameChars) {
+	if (noteRow != nullptr && noteRow->drum != nullptr) {
+		copyTruncated(dest, destSize, noteRow->drum->getDrumName().c_str(), maxChars);
+	}
+	else {
+		snprintf(dest, destSize, "ROW");
+	}
+}
 
 RGB scaled(RGB c, int32_t numerator, int32_t denominator) {
 	return RGB{static_cast<uint8_t>(c.r * numerator / denominator), static_cast<uint8_t>(c.g * numerator / denominator),
@@ -178,6 +215,37 @@ bool isKitClip(InstrumentClip* clip) {
 	return clip != nullptr && clip->output != nullptr && clip->output->type == OutputType::KIT;
 }
 
+/// Honour the row's normal Deluge probability / iterance / fill (same rules as note playback).
+bool rowAllowsHit(ModelStackWithTimelineCounter* modelStack, InstrumentClip* clip, NoteRow* noteRow, int32_t index,
+                  bool ending) {
+	int32_t probability = noteRow->getDefaultProbability() & 127;
+	if (probability != kNumProbabilityValues) {
+		int32_t roll = ((uint32_t)getRandom255() * kNumProbabilityValues) >> 8;
+		if (roll >= probability) {
+			return false;
+		}
+	}
+
+	Iterance iterance = noteRow->getDefaultIterance();
+	if (iterance != kDefaultIteranceValue) {
+		ModelStackWithNoteRow* modelStackWithNoteRow =
+		    modelStack->addNoteRow(clip->getNoteRowId(noteRow, index), noteRow);
+		if (!iterance.passesCheck(modelStackWithNoteRow->getRepeatCount(), ending)) {
+			return false;
+		}
+	}
+
+	int32_t fill = noteRow->fillValue;
+	if (fill == FillMode::FILL && !currentSong->isFillModeActive()) {
+		return false;
+	}
+	if (fill == FillMode::NOT_FILL && currentSong->isFillModeActive()) {
+		return false;
+	}
+
+	return true;
+}
+
 } // namespace
 
 // ---- Rows ----
@@ -197,6 +265,7 @@ void KitSequencerMode::syncRows(InstrumentClip* clip) {
 	// Rows were added, deleted, moved or just loaded: rebuild so each settings entry follows its drum.
 	std::array<Row, kMaxRows> next{};
 	bool used[kMaxRows] = {};
+	int32_t matchedByDrum = 0;
 	for (int32_t i = 0; i < numRows; i++) {
 		Drum* drum = clip->noteRows.getElement(i)->drum;
 		if (drum == nullptr) {
@@ -214,6 +283,7 @@ void KitSequencerMode::syncRows(InstrumentClip* clip) {
 		if (found >= 0) {
 			next[i] = rows_[found];
 			used[found] = true;
+			matchedByDrum++;
 		}
 		else if (!used[i] && rows_[i].bindByIndex) {
 			next[i] = rows_[i];
@@ -222,9 +292,28 @@ void KitSequencerMode::syncRows(InstrumentClip* clip) {
 			used[i] = true;
 		}
 		else {
-			next[i].drum = drum; // A new row starts silent
+			next[i].drum = drum; // A new row starts silent (may be overwritten below on full kit change)
 		}
 	}
+
+	// Whole kit replaced (every Drum* is new): keep generator settings by row index.
+	if (matchedByDrum == 0 && numRows > 0) {
+		for (int32_t i = 0; i < numRows; i++) {
+			Drum* drum = clip->noteRows.getElement(i)->drum;
+			if (drum == nullptr) {
+				continue;
+			}
+			next[i] = rows_[i];
+			next[i].drum = drum;
+			next[i].bindByIndex = false;
+			next[i].noteOffAt = -1;
+			next[i].lastHitAt = -1;
+			next[i].pendingType = kNone;
+			next[i].pendingRate = kNone;
+			next[i].fill = false;
+		}
+	}
+
 	rows_ = next;
 }
 
@@ -233,6 +322,96 @@ KitSequencerMode::Row* KitSequencerMode::rowFor(InstrumentClip* clip, int32_t no
 		return nullptr;
 	}
 	return &rows_[noteRowIndex];
+}
+
+bool KitSequencerMode::ownsNoteRow(int32_t noteRowIndex) {
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	if (!isKitClip(clip) || noteRowIndex < 0 || noteRowIndex >= kMaxRows) {
+		return false;
+	}
+	syncRows(clip);
+	Row* row = rowFor(clip, noteRowIndex);
+	return row != nullptr && row->settings.generator != 0;
+}
+
+bool KitSequencerMode::ownsAllNoteRows() {
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	if (!isKitClip(clip)) {
+		return true;
+	}
+	syncRows(clip);
+	int32_t numRows = std::min<int32_t>(clip->noteRows.getNumElements(), kMaxRows);
+	for (int32_t i = 0; i < numRows; i++) {
+		if (rows_[i].settings.generator == 0) {
+			return false;
+		}
+	}
+	return true;
+}
+
+void KitSequencerMode::setRowGenerator(int32_t noteRowIndex, bool generator) {
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	if (!isKitClip(clip)) {
+		return;
+	}
+	syncRows(clip);
+	Row* rowPointer = rowFor(clip, noteRowIndex);
+	if (rowPointer == nullptr) {
+		return;
+	}
+	Row& row = *rowPointer;
+	uint8_t next = generator ? 1 : 0;
+	if (row.settings.generator == next) {
+		return;
+	}
+	row.settings.generator = next;
+	if (row.settings.generator == 0) {
+		char modelStackMemory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* modelStack =
+		    setupModelStackWithTimelineCounter(modelStackMemory, currentSong, clip);
+		if (row.noteOffAt >= 0) {
+			releaseRow(modelStack, clip, noteRowIndex, row);
+		}
+		row.fill = false;
+		row.pendingType = kNone;
+		row.pendingRate = kNone;
+		row.lastHitAt = -1;
+		if (heldModifierRow_ == noteRowIndex) {
+			heldModifierX_ = -1;
+			heldModifierRow_ = -1;
+		}
+	}
+	showGeneratorToggle(clip, noteRowIndex, row);
+	uiNeedsRendering(&instrumentClipView, 0xFFFFFFFF, 0);
+	clip->expectEvent();
+}
+
+bool KitSequencerMode::toggleGenerator(InstrumentClip* clip, int32_t index) {
+	if (!isKitClip(clip)) {
+		return false;
+	}
+	syncRows(clip);
+	Row* rowPointer = rowFor(clip, index);
+	if (rowPointer == nullptr) {
+		return false;
+	}
+	setRowGenerator(index, rowPointer->settings.generator == 0);
+	return true;
+}
+
+void KitSequencerMode::showGeneratorToggle(InstrumentClip* clip, int32_t index, Row const& row) {
+	if (display == nullptr) {
+		return;
+	}
+	if (!display->haveOLED()) {
+		display->displayPopup(row.settings.generator ? "KSEQ" : "NOTE");
+		return;
+	}
+	char name[16];
+	fillRowName(name, sizeof(name), clip->noteRows.getElement(index));
+	char buffer[32];
+	snprintf(buffer, sizeof(buffer), "%s\n%s", name, row.settings.generator ? "SEQ" : "NOTES");
+	display->popupTextTemporary(buffer);
 }
 
 int32_t KitSequencerMode::rowLengthTicks(InstrumentClip* clip, NoteRow* noteRow) {
@@ -430,7 +609,7 @@ int32_t KitSequencerMode::processPlayback(void* modelStackPtr, int32_t absoluteP
 	for (int32_t i = 0; i < numRows; i++) {
 		NoteRow* noteRow = clip->noteRows.getElement(i);
 		Row& row = rows_[i];
-		if (noteRow->drum == nullptr || row.drum != noteRow->drum) {
+		if (noteRow->drum == nullptr || row.drum != noteRow->drum || row.settings.generator == 0) {
 			continue;
 		}
 		int32_t rowLength = rowLengthTicks(clip, noteRow);
@@ -458,7 +637,12 @@ int32_t KitSequencerMode::processPlayback(void* modelStackPtr, int32_t absoluteP
 		}
 
 		if (row.settings.density) {
+			bool ending =
+			    currentPlaybackMode != nullptr && !currentPlaybackMode->willClipContinuePlayingAtEnd(modelStack);
 			forEachEvent(row, rowLength, lastTick_, now, [&](Event const& event) {
+				if (!rowAllowsHit(modelStack, clip, noteRow, i, ending)) {
+					return;
+				}
 				triggerRow(modelStack, clip, i, row, event.velocity, event.gate, now - event.tick, now);
 				needsRender = true;
 			});
@@ -524,11 +708,18 @@ bool KitSequencerMode::renderPads(uint32_t whichRows, RGB* image,
 		return false;
 	}
 	syncRows(clip);
+	// Mixed notes/gen: clip view composites row-by-row. Still paint any requested gen rows.
+	bool handledAll = ownsAllNoteRows();
 	int32_t now = clipIsPlaying(clip) ? currentClipTick(clip) : -1;
 
 	for (int32_t y = 0; y < kDisplayHeight; y++) {
 		if (!(whichRows & (1 << y))) {
 			continue;
+		}
+		int32_t index = y + clip->yScroll;
+		Row* rowPointer = rowFor(clip, index);
+		if (rowPointer == nullptr || rowPointer->settings.generator == 0) {
+			continue; // Notes rows are drawn by the normal clip view
 		}
 		RGB* line = &image[y * imageWidth];
 		for (int32_t x = 0; x < kDisplayWidth; x++) {
@@ -536,12 +727,6 @@ bool KitSequencerMode::renderPads(uint32_t whichRows, RGB* image,
 			if (occupancyMask) {
 				occupancyMask[y][x] = 0;
 			}
-		}
-
-		int32_t index = y + clip->yScroll;
-		Row* rowPointer = rowFor(clip, index);
-		if (rowPointer == nullptr) {
-			continue;
 		}
 		Row& row = *rowPointer;
 		RowSettings const& s = row.settings;
@@ -611,7 +796,7 @@ bool KitSequencerMode::renderPads(uint32_t whichRows, RGB* image,
 		    modifierHeldHere && heldModifierX_ == kFeelPad);
 		set(kFillPad, row.fill ? kFillColour : dim(kFillColour), row.fill);
 	}
-	return true;
+	return handledAll;
 }
 
 bool KitSequencerMode::renderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
@@ -638,6 +823,18 @@ KitSequencerMode::FaderTarget KitSequencerMode::targetForRow(int32_t index) cons
 }
 
 bool KitSequencerMode::handlePadPress(int32_t x, int32_t y, int32_t velocity) {
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	if (!isKitClip(clip)) {
+		return false;
+	}
+	syncRows(clip);
+	int32_t index = y + clip->yScroll;
+
+	// Learn + audition toggles generator vs notes for that row (works in both modes)
+	if (x == kDisplayWidth + 1 && velocity > 0 && Buttons::isButtonPressed(deluge::hid::button::LEARN)) {
+		return toggleGenerator(clip, index);
+	}
+
 	if (x < 0 || x >= kDisplayWidth || y < 0 || y >= kDisplayHeight) {
 		return false; // Sidebar: normal audition and mute
 	}
@@ -645,15 +842,12 @@ bool KitSequencerMode::handlePadPress(int32_t x, int32_t y, int32_t velocity) {
 		return false; // Shift + pad: normal sound-editor shortcut for the selected drum (releases still land here,
 		              // so a held Fill or modifier can't get stuck)
 	}
-	InstrumentClip* clip = getCurrentInstrumentClip();
-	if (!isKitClip(clip)) {
-		return false;
-	}
-	syncRows(clip);
-	int32_t index = y + clip->yScroll;
 	Row* rowPointer = rowFor(clip, index);
 	if (rowPointer == nullptr) {
 		return true;
+	}
+	if (rowPointer->settings.generator == 0) {
+		return false; // Notes row: normal grid editing
 	}
 	Row& row = *rowPointer;
 	bool on = velocity > 0;
@@ -794,22 +988,19 @@ void KitSequencerMode::showRowInfo(InstrumentClip* clip, int32_t index, Row cons
 		return;
 	}
 
-	char name[12] = "ROW";
-	if (noteRow->drum != nullptr) {
-		std::string drumName = noteRow->drum->getDrumName();
-		snprintf(name, sizeof(name), "%s", drumName.c_str());
-	}
+	char name[16];
+	fillRowName(name, sizeof(name), noteRow);
 
-	char value[24];
+	char value[20];
 	switch (target) {
 	case FaderTarget::ROTATE:
-		snprintf(value, sizeof(value), "ROTATE %d/%d", s.rotate, (int)n);
+		snprintf(value, sizeof(value), "ROT %d/%d", s.rotate, (int)n);
 		break;
 	case FaderTarget::RATE:
-		snprintf(value, sizeof(value), "RATE %s", kRates[rate].name);
+		snprintf(value, sizeof(value), "%s", kRates[rate].name);
 		break;
 	case FaderTarget::FEEL:
-		snprintf(value, sizeof(value), "FEEL %s", kFeels[s.feel].name);
+		snprintf(value, sizeof(value), "%s", kFeels[s.feel].shortName);
 		break;
 	default:
 		if (s.density == 0) {
@@ -818,32 +1009,32 @@ void KitSequencerMode::showRowInfo(InstrumentClip* clip, int32_t index, Row cons
 		else {
 			switch (static_cast<GenType>(type)) {
 			case GenType::EUCLID:
-				snprintf(value, sizeof(value), "HITS %d/%d", (int)std::min<int32_t>(s.density, n), (int)n);
+				snprintf(value, sizeof(value), "%d/%d", (int)std::min<int32_t>(s.density, n), (int)n);
 				break;
 			case GenType::RANDOM:
-				snprintf(value, sizeof(value), "CHANCE %d%%", s.density * 100 / 16);
+				snprintf(value, sizeof(value), "%d%%", s.density * 100 / 16);
 				break;
 			case GenType::PATTERN:
-				snprintf(value, sizeof(value), "PATTERN %d", s.density);
+				snprintf(value, sizeof(value), "P%d", s.density);
 				break;
 			default:
-				snprintf(value, sizeof(value), "RATCHET %d", (int)std::min<int32_t>(s.density, 8));
+				snprintf(value, sizeof(value), "x%d", (int)std::min<int32_t>(s.density, 8));
 				break;
 			}
 		}
 		break;
 	}
 
-	// Show the pattern for the type and rate the row is heading to
 	Row preview = row;
 	preview.settings.type = type;
 	preview.settings.rate = rate;
 	char pattern[17];
 	patternString(preview, n, pattern, sizeof(pattern));
 
-	char buffer[80];
-	snprintf(buffer, sizeof(buffer), "%s %s%s\n%s\n%s", name, kTypeNames[type % 4],
-	         (row.pendingType != kNone || row.pendingRate != kNone) ? " >" : "", value, pattern);
+	// Two tidy lines (+ pattern): "KickB... EU>" / "8/16" / "x.x.x...."
+	char buffer[48];
+	snprintf(buffer, sizeof(buffer), "%s %s%s\n%s\n%s", name, kTypeTinyNames[type % 4],
+	         (row.pendingType != kNone || row.pendingRate != kNone) ? ">" : "", value, pattern);
 	display->popupTextTemporary(buffer);
 }
 
@@ -896,7 +1087,8 @@ void KitSequencerMode::writeToFile(Serializer& writer, bool includeScenes) {
 		d[4] = s.feel;
 		d[5] = static_cast<uint8_t>(s.seed & 0xFF);
 		d[6] = static_cast<uint8_t>(s.seed >> 8);
-		d[7] = 0;
+		// Bit 0: 0 = generator (default / older songs), 1 = notes row
+		d[7] = s.generator ? 0 : 1;
 	}
 
 	writer.writeOpeningTagBeginning("kitSequencer");
@@ -935,6 +1127,7 @@ Error KitSequencerMode::readFromFile(Deserializer& reader) {
 		row.settings.rate = d[3] < kNumRates ? d[3] : 2;
 		row.settings.feel = d[4] < kNumFeels ? d[4] : 0;
 		row.settings.seed = static_cast<uint16_t>(d[5] | (d[6] << 8));
+		row.settings.generator = (d[7] & 1) ? 0 : 1;
 		row.bindByIndex = true;
 	}
 	numRowsLoaded_ = numRows;

@@ -162,6 +162,11 @@ public:
 	// Keep playing each row's own parameter automation while the mode replaces the rows' notes
 	virtual bool playsRowAutomation() { return false; }
 
+	// Per-row ownership: when false for a row, the clip view plays/edits that row's notes normally.
+	// Step/Pulse own every row. Kit Seq can leave some rows as normal notes.
+	virtual bool ownsNoteRow(int32_t noteRowIndex) { return true; }
+	virtual bool ownsAllNoteRows() { return true; }
+
 	// Control column compatibility (override in specific modes)
 	virtual bool supportsControlType(ControlType type) {
 		// By default, all modes support all control types

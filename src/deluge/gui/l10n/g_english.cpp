@@ -1071,6 +1071,7 @@ PLACE_SDRAM_DATA Language english{
         {STRING_FOR_PULSE_SEQ, "PULSE SEQ"},
         {STRING_FOR_KIT_SEQ, "KIT SEQ"},
         {STRING_FOR_KIT_ROWS, "KIT ROWS"},
+        {STRING_FOR_ROW_MODE, "ROW MODE"},
         {STRING_FOR_MIDI_OUTPUT, "MIDI NOTE"},
         {STRING_FOR_PHI_MORPH, "PhiMorph"},
         {STRING_FOR_PHI_WEAVE, "PhiWeave"},

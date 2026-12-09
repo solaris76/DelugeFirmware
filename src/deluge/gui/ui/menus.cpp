@@ -33,6 +33,7 @@
 #include "gui/menu_item/bend_range/main.h"
 #include "gui/menu_item/bend_range/per_finger.h"
 #include "gui/menu_item/clip/clip_type_selection.h"
+#include "gui/menu_item/clip/kit_row_mode_selection.h"
 #include "gui/menu_item/colour.h"
 #include "gui/menu_item/cpu/voice_usage.h"
 #include "gui/menu_item/cv/cv2Mapping.h"
@@ -769,6 +770,7 @@ PLACE_SDRAM_BSS midi::device_definition::HideUnlabeled hideUnlabeledCCMenu{
 };
 
 PLACE_SDRAM_BSS clip::ClipTypeSelection clipTypeSelectionMenu{STRING_FOR_CLIP_TYPE, STRING_FOR_CLIP_TYPE};
+PLACE_SDRAM_BSS clip::KitRowModeSelection kitRowModeSelectionMenu{STRING_FOR_ROW_MODE, STRING_FOR_ROW_MODE};
 
 PLACE_SDRAM_BSS midi::device_definition::DeviceDefinitionSubmenu midiDeviceDefinitionMenu{
     STRING_FOR_MIDI_DEVICE_DEFINITION,
@@ -1712,6 +1714,7 @@ PLACE_SDRAM_BSS Submenu soundEditorRootMenu{
 PLACE_SDRAM_BSS Submenu soundEditorRootMenuDrum{
     STRING_FOR_SOUND,
     {
+        &kitRowModeSelectionMenu,
         &soundEditorRootDrumActionsMenu,
         &soundMasterMenu,
         &arpMenu,
@@ -1876,6 +1879,7 @@ PLACE_SDRAM_BSS menu_item::Submenu soundEditorRootMenuMIDIOrCV{
 PLACE_SDRAM_BSS menu_item::Submenu soundEditorRootMenuMidiDrum{
     STRING_FOR_MIDI,
     {
+        &kitRowModeSelectionMenu,
         &soundEditorRootDrumActionsMenu,
         &midiDrumSettingsMenu,         // Channel, Note, Velocity (horizontal menu)
         &kitOutputDeviceSelectionMenu, // Output device selection (separate submenu)
@@ -1887,6 +1891,7 @@ PLACE_SDRAM_BSS menu_item::Submenu soundEditorRootMenuMidiDrum{
 PLACE_SDRAM_BSS menu_item::Submenu soundEditorRootMenuGateDrum{
     STRING_FOR_GATE,
     {
+        &kitRowModeSelectionMenu,
         &soundEditorRootDrumActionsMenu,
         &arpMenuMIDIOrCV,
         &randomizerMenu,

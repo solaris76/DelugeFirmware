@@ -29,9 +29,9 @@ class ModelStackWithTimelineCounter;
 namespace deluge::model::clip::sequencer::modes {
 
 /**
- * Kit Sequencer Mode - every kit row is a rhythm generator played from the pads instead of notes.
+ * Kit Sequencer Mode - per-row rhythm generators mixed with normal note rows.
  *
- * Layout per kit row (rows scroll with the vertical encoder, as in kit view):
+ * Layout per generator kit row (rows scroll with the vertical encoder, as in kit view):
  * - x0-x3:   Type, direct: Euclid, Random, Pattern, Roll. Tapping the lit type re-rolls a variation.
  * - x4-x11:  Fader (8 pads). Sets density unless a modifier is held. Double-tap pad n = value n + 8.
  * - x12:     Hold: fader sets Rotate.
@@ -39,9 +39,11 @@ namespace deluge::model::clip::sequencer::modes {
  * - x14:     Hold: fader sets Feel (swing / push / lazy / humanize / accents).
  * - x15:     Hold: Fill.
  * - Sidebar: normal kit audition and mute. Hold audition + turn <> to set the row's length (normal Deluge gesture).
+ * - Learn + audition: toggle that row between generator and normal notes.
  * - Shift + pad: normal sound-editor shortcuts for the selected drum. Row automation keeps playing.
  *
- * The row's own notes are kept but not played while the mode is on.
+ * Rows left on notes keep their grid and play through the normal clip path. Generator settings for a
+ * row are kept while it is on notes, and come back when you toggle it on again.
  */
 class KitSequencerMode : public SequencerMode {
 public:
@@ -57,6 +59,11 @@ public:
 	bool supportsAudio() override { return false; }
 	bool allowsNoteRowLengthEdit() override { return true; }
 	bool playsRowAutomation() override { return true; }
+	bool ownsNoteRow(int32_t noteRowIndex) override;
+	bool ownsAllNoteRows() override;
+
+	/// Arm / disarm this row as a generator. false = normal notes for that row.
+	void setRowGenerator(int32_t noteRowIndex, bool generator);
 
 	bool renderPads(uint32_t whichRows, RGB* image, uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth],
 	                int32_t xScroll, uint32_t xZoom, int32_t renderWidth, int32_t imageWidth) override;
@@ -90,6 +97,7 @@ public:
 		uint8_t rate = 2;    // Index into the rate table, 2 = 1x
 		uint8_t feel = 0;    // Index into the feel table, 0 = straight
 		uint16_t seed = 1;
+		uint8_t generator = 1; // 1 = kit-seq generator, 0 = normal notes for this row
 	};
 
 	/// One kit row: settings plus playback state. Bound to its NoteRow by Drum pointer, or by index after loading.
@@ -150,7 +158,9 @@ private:
 	void setFaderValue(InstrumentClip* clip, int32_t index, Row& row, FaderTarget target, int32_t padIndex,
 	                   bool upperHalf);
 	void showRowInfo(InstrumentClip* clip, int32_t index, Row const& row, FaderTarget target);
+	void showGeneratorToggle(InstrumentClip* clip, int32_t index, Row const& row);
 	FaderTarget targetForRow(int32_t index) const;
+	bool toggleGenerator(InstrumentClip* clip, int32_t index);
 };
 
 } // namespace deluge::model::clip::sequencer::modes
