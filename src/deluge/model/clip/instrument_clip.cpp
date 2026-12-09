@@ -761,6 +761,25 @@ bool InstrumentClip::wantsToBeginLinearRecording(Song* song) {
 	return !containsAnyNotes();
 }
 
+/// Per-row parameter automation without the rows' notes, for sequencer modes that make their own notes.
+void InstrumentClip::processRowAutomationOnly(ModelStackWithTimelineCounter* modelStack, uint32_t ticksSinceLast) {
+	for (int32_t i = 0; i < noteRows.getNumElements(); i++) {
+		NoteRow* noteRow = noteRows.getElement(i);
+		if (!noteRow->paramManager.mightContainAutomation()) {
+			continue;
+		}
+		ModelStackWithThreeMainThings* modelStackWithThreeMainThings = modelStack->addNoteRowAndExtraStuff(i, noteRow);
+		bool reversed = modelStackWithThreeMainThings->isCurrentlyPlayingReversed();
+		bool mayInterpolate =
+		    noteRow->drum ? noteRow->drum->type == DrumType::SOUND : (output->type == OutputType::SYNTH);
+		noteRow->paramManager.processCurrentPos(modelStackWithThreeMainThings, ticksSinceLast, reversed, false,
+		                                        mayInterpolate);
+		if (noteRow->paramManager.ticksTilNextEvent < playbackHandler.swungTicksTilNextEvent) {
+			playbackHandler.swungTicksTilNextEvent = noteRow->paramManager.ticksTilNextEvent;
+		}
+	}
+}
+
 void InstrumentClip::pingpongOccurred(ModelStackWithTimelineCounter* modelStack) {
 	for (int32_t i = 0; i < noteRows.getNumElements(); i++) {
 		NoteRow* thisNoteRow = noteRows.getElement(i);
@@ -787,6 +806,9 @@ void InstrumentClip::processCurrentPos(ModelStackWithTimelineCounter* modelStack
 	// If sequencer mode is active, skip normal note row processing
 	// (sequencer processing is now handled in Session::doTickForward)
 	if (sequencerMode_) {
+		if (sequencerMode_->playsRowAutomation()) {
+			processRowAutomationOnly(modelStack, ticksSinceLast);
+		}
 		return;
 	}
 

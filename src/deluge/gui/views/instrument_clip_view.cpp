@@ -2117,6 +2117,11 @@ ActionResult InstrumentClipView::padAction(int32_t x, int32_t y, int32_t velocit
 		// Regular edit-pad action
 		else {
 doRegularEditPadActionProbably:
+			// Sequencer modes own the grid: a pad they passed on (e.g. Shift + pad that wasn't a shortcut) must not
+			// edit the clip's hidden notes
+			if (clip && clip->hasSequencerMode()) {
+				return ActionResult::DEALT_WITH;
+			}
 			if (isUIModeWithinRange(editPadActionUIModes)) {
 				editPadAction(velocity, y, x, currentSong->xZoom[NAVIGATION_CLIP]);
 			}
@@ -7031,6 +7036,14 @@ ActionResult InstrumentClipView::horizontalEncoderAction(int32_t offset) {
 		bool encoderPressed = isUIModeActive(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON);
 		if (sequencerMode && sequencerMode->handleHorizontalEncoder(offset, encoderPressed)) {
 			// Sequencer mode handled the encoder (control column adjustment)
+			uiNeedsRendering(this, 0xFFFFFFFF, 0);
+			return ActionResult::DEALT_WITH;
+		}
+
+		// Hold a row's audition pad + turn: edit that row's length, if the mode uses row lengths
+		if (sequencerMode && sequencerMode->allowsNoteRowLengthEdit()
+		    && isUIModeActiveExclusively(UI_MODE_AUDITIONING)) {
+			editNoteRowLength(offset);
 			uiNeedsRendering(this, 0xFFFFFFFF, 0);
 			return ActionResult::DEALT_WITH;
 		}

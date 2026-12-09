@@ -156,6 +156,12 @@ public:
 	virtual bool supportsCV() { return true; }
 	virtual bool supportsAudio() { return false; } // Audio modes need special handling
 
+	// Let "hold audition + turn <>" edit the row's own length, as in normal clip view
+	virtual bool allowsNoteRowLengthEdit() { return false; }
+
+	// Keep playing each row's own parameter automation while the mode replaces the rows' notes
+	virtual bool playsRowAutomation() { return false; }
+
 	// Control column compatibility (override in specific modes)
 	virtual bool supportsControlType(ControlType type) {
 		// By default, all modes support all control types

@@ -2051,6 +2051,7 @@ PLACE_SDRAM_BSS Submenu settingsActionsSubmenu{
 PLACE_SDRAM_BSS menu_item::Submenu soundEditorRootMenuKitGlobalFX{
     STRING_FOR_KIT_GLOBAL_FX,
     {
+        &clipTypeSelectionMenu,
         &kitGlobalFXActionsMenu,
         &kitClipMasterMenu,
         &kitArpMenu,

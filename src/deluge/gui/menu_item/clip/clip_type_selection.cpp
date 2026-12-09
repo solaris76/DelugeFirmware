@@ -26,8 +26,22 @@
 
 namespace deluge::gui::menu_item::clip {
 
+namespace {
+bool currentClipIsKit() {
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	return clip != nullptr && clip->output != nullptr && clip->output->type == OutputType::KIT;
+}
+} // namespace
+
 deluge::vector<std::string_view> ClipTypeSelection::getOptions(OptType optType) {
 	deluge::vector<std::string_view> options;
+
+	if (currentClipIsKit()) {
+		for (const auto& stringId : kitClipTypeOptions) {
+			options.push_back(l10n::getView(stringId));
+		}
+		return options;
+	}
 
 	// Add available clip types for Synth/MIDI/CV tracks
 	for (const auto& stringId : clipTypeOptions) {
@@ -40,6 +54,10 @@ deluge::vector<std::string_view> ClipTypeSelection::getOptions(OptType optType) 
 void ClipTypeSelection::readCurrentValue() {
 	// Get current clip and check its sequencer mode
 	InstrumentClip* clip = getCurrentInstrumentClip();
+	if (currentClipIsKit()) {
+		this->setValue((clip->hasSequencerMode() && clip->getSequencerModeName() == "kit_seq") ? 1 : 0);
+		return;
+	}
 	if (clip && clip->hasSequencerMode()) {
 		// Check which mode is active
 		const std::string& modeName = clip->getSequencerModeName();
@@ -62,6 +80,13 @@ void ClipTypeSelection::writeCurrentValue() {
 	// Apply the selected mode to the current clip
 	int32_t selectedMode = this->getValue();
 	InstrumentClip* clip = getCurrentInstrumentClip();
+
+	if (clip && currentClipIsKit()) {
+		clip->setSequencerMode(selectedMode == 1 ? "kit_seq" : "");
+		instrumentClipView.recalculateColours();
+		uiNeedsRendering(&instrumentClipView, 0xFFFFFFFF, 0);
+		return;
+	}
 
 	if (clip) {
 		if (selectedMode == 0) {
