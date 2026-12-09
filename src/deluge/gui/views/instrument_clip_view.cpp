@@ -7052,10 +7052,14 @@ ActionResult InstrumentClipView::horizontalEncoderAction(int32_t offset) {
 			return ActionResult::DEALT_WITH;
 		}
 
-		// Sequencer mode is active but didn't handle the encoder
-		// Block horizontal scrolling/navigation (sequencer modes don't use clip scrolling)
-		// Silently consume the action, don't let it fall through to ClipView
-		return ActionResult::DEALT_WITH;
+		// Full kit-seq (every row a generator): don't scroll the note grid.
+		// Still allow Shift+<> clip length, and normal <> when any notes rows remain.
+		bool allowClipViewEncoder =
+		    Buttons::isShiftButtonPressed() || (sequencerMode && !sequencerMode->ownsAllNoteRows());
+		if (!allowClipViewEncoder) {
+			return ActionResult::DEALT_WITH;
+		}
+		// Fall through to ClipView / note editing
 	}
 
 	// If holding down notes
@@ -7744,9 +7748,10 @@ void InstrumentClipView::graphicsRoutine() {
 		return;
 	}
 
-	// Don't render default playback position if sequencer mode is active
-	// (sequencer modes render their own position indicators)
-	if (clip && clip->hasSequencerMode()) {
+	// Sequencer modes that own every row draw their own position. Hybrid kit-seq still wants a
+	// normal playhead on notes rows only.
+	auto* sequencerMode = (clip && clip->hasSequencerMode()) ? clip->getSequencerMode() : nullptr;
+	if (sequencerMode && sequencerMode->ownsAllNoteRows()) {
 		return;
 	}
 
@@ -7788,6 +7793,12 @@ void InstrumentClipView::graphicsRoutine() {
 			noteRow = clip->getNoteRowOnScreen(yDisplay, currentSong, &noteRowIndex);
 		}
 		colours[yDisplay] = (noteRow && noteRow->muted) ? 1 : nonMutedColour;
+
+		// Generator rows: no note-grid playhead on that row
+		if (sequencerMode && noteRow != nullptr && sequencerMode->ownsNoteRow(noteRowIndex)) {
+			tickSquares[yDisplay] = 255;
+			continue;
+		}
 
 		if (!reallyNoTickSquare) {
 			if (noteRow && noteRow->hasIndependentPlayPos()) {

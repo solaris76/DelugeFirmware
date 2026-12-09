@@ -65,6 +65,12 @@ public:
 	/// Arm / disarm this row as a generator. false = normal notes for that row.
 	void setRowGenerator(int32_t noteRowIndex, bool generator);
 
+	/// Opt-in path: this row alone is a generator; every other row stays on notes.
+	void enableOnlyRow(int32_t noteRowIndex);
+
+	/// True if at least one row is still a generator.
+	bool anyGeneratorRows();
+
 	bool renderPads(uint32_t whichRows, RGB* image, uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth],
 	                int32_t xScroll, uint32_t xZoom, int32_t renderWidth, int32_t imageWidth) override;
 	bool renderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],

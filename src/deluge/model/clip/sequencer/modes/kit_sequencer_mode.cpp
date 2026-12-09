@@ -399,6 +399,60 @@ bool KitSequencerMode::toggleGenerator(InstrumentClip* clip, int32_t index) {
 	return true;
 }
 
+void KitSequencerMode::enableOnlyRow(int32_t noteRowIndex) {
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	if (!isKitClip(clip)) {
+		return;
+	}
+	syncRows(clip);
+	int32_t numRows = std::min<int32_t>(clip->noteRows.getNumElements(), kMaxRows);
+	char modelStackMemory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* modelStack = setupModelStackWithTimelineCounter(modelStackMemory, currentSong, clip);
+
+	for (int32_t i = 0; i < numRows; i++) {
+		uint8_t next = (i == noteRowIndex) ? 1 : 0;
+		Row& row = rows_[i];
+		if (row.settings.generator == next) {
+			continue;
+		}
+		row.settings.generator = next;
+		if (next == 0) {
+			if (row.noteOffAt >= 0) {
+				releaseRow(modelStack, clip, i, row);
+			}
+			row.fill = false;
+			row.pendingType = kNone;
+			row.pendingRate = kNone;
+			row.lastHitAt = -1;
+			if (heldModifierRow_ == i) {
+				heldModifierX_ = -1;
+				heldModifierRow_ = -1;
+			}
+		}
+	}
+
+	if (Row* armed = rowFor(clip, noteRowIndex)) {
+		showGeneratorToggle(clip, noteRowIndex, *armed);
+	}
+	uiNeedsRendering(&instrumentClipView, 0xFFFFFFFF, 0);
+	clip->expectEvent();
+}
+
+bool KitSequencerMode::anyGeneratorRows() {
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	if (!isKitClip(clip)) {
+		return false;
+	}
+	syncRows(clip);
+	int32_t numRows = std::min<int32_t>(clip->noteRows.getNumElements(), kMaxRows);
+	for (int32_t i = 0; i < numRows; i++) {
+		if (rows_[i].settings.generator != 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
 void KitSequencerMode::showGeneratorToggle(InstrumentClip* clip, int32_t index, Row const& row) {
 	if (display == nullptr) {
 		return;
