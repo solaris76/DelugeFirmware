@@ -5652,7 +5652,10 @@ Drum* InstrumentClipView::getAuditionedDrum(int32_t velocity, int32_t yDisplay, 
 
 			if (currentUIMode == UI_MODE_NONE) {
 				currentUIMode = UI_MODE_ADDING_DRUM_NOTEROW;
-				fileBrowserShouldNotPreview = shiftButtonDown;
+				// Match Silent Kit Audition: plain press = no preview; Shift = preview.
+				fileBrowserShouldNotPreview = runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::SilentKitAudition)
+				                                  ? !shiftButtonDown
+				                                  : shiftButtonDown;
 
 				drumForNewNoteRow = nullptr; //(Drum*)0xFFFFFFFF;
 				// newDrumOptionSelected = true;
@@ -5833,8 +5836,13 @@ bool InstrumentClipView::startAuditioningRow(int32_t velocity, int32_t yDisplay,
 	// if we aren't auditioning silently due to sequenced notes, check if we should be auditioning silently
 	// because of shortcut presses (shift or euclidean)
 	if (!doSilentAudition) {
-		// If won't be actually sounding Instrument...
-		if (shiftButtonDown || Buttons::isButtonPressed(deluge::hid::button::Y_ENC)) {
+		// Stock: plain audition sounds; Shift (or Vertical) is silent.
+		// Community "Silent Kit Audition": kits invert that — plain selects silently, Shift sounds.
+		bool holdVertical = Buttons::isButtonPressed(deluge::hid::button::Y_ENC);
+		bool silentKitAudition = isKit && runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::SilentKitAudition);
+		bool wantSilent = silentKitAudition ? (!shiftButtonDown || holdVertical) : (shiftButtonDown || holdVertical);
+
+		if (wantSilent) {
 			fileBrowserShouldNotPreview = true;
 
 			doSilentAudition = true;

@@ -84,6 +84,7 @@ enum RuntimeFeatureSettingType : uint32_t {
 	RoundedCorners,
 	ShortcutOverlay,
 	GoldKnobSensitivity,
+	SilentKitAudition,
 	MaxElement // Keep as boundary
 };
 
