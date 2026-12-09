@@ -49,6 +49,9 @@ class Kit;
 class DrumName;
 class Action;
 class NoteRow;
+namespace groove {
+struct RowState;
+}
 class CopiedNoteRow;
 class Sound;
 class TimelineView;
@@ -137,6 +140,12 @@ public:
 	bool currentlyPlayingReversedIfIndependent;
 
 	SequenceDirection sequenceDirectionMode;
+
+	// Groove Bank (see model/groove/groove.h). grooveState is runtime-only and owned by this row;
+	// grooveRole is the saved role override, -1 = guess from the drum name.
+	groove::RowState* grooveState;
+	int8_t grooveRole;
+
 	uint32_t getLivePos(ModelStackWithNoteRow const* modelStack);
 	bool hasIndependentPlayPos();
 

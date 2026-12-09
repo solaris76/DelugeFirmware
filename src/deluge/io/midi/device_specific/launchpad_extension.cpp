@@ -225,6 +225,13 @@ void buildNoteSceneColours(RGB sceneColours[8]) {
 	sceneColours[kNoteSceneRowMetronome] = playbackHandler.metronomeOn ? amber : kSceneHintDim;
 	sceneColours[kNoteSceneRowRedo] = noteSceneRedoLit ? white : kSceneUndoRedoDim;
 	sceneColours[kNoteSceneRowUndo] = noteSceneUndoLit ? white : kSceneUndoRedoDim;
+
+	for (int32_t y = 0; y < 8; y++) {
+		RGB grooveColour;
+		if (launchpad_note_mode::grooveSceneColour(y, grooveColour)) {
+			sceneColours[y] = grooveColour;
+		}
+	}
 }
 
 bool handleNoteSceneButton(int32_t sceneRow, bool on) {
@@ -314,6 +321,9 @@ bool handleControlChange(MIDICable& cable, uint8_t cc, bool on, int32_t midiChan
 	if (viewMode == ViewMode::Note) {
 		int32_t sceneRow = 0;
 		if (launchpad_programmer_map::sceneRowFromCc(cc, sceneRow)) {
+			if (launchpad_note_mode::handleGrooveSceneButton(sceneRow, on)) {
+				return true;
+			}
 			if (handleNoteSceneButton(sceneRow, on)) {
 				return true;
 			}
@@ -329,6 +339,11 @@ bool handleControlChange(MIDICable& cable, uint8_t cc, bool on, int32_t midiChan
 		if (viewMode == ViewMode::Note) {
 			if (launchpad_note_mode::toggleExpressiveChordsSubMode(cable, midiChannel)) {
 				reassertLaunchpadLayout();
+				return true;
+			}
+			if (launchpad_note_mode::toggleKitGrooveMode(cable, midiChannel)) {
+				reassertLaunchpadLayout();
+				doSync(true);
 				return true;
 			}
 			reassertLaunchpadLayout();
@@ -386,6 +401,10 @@ bool handleControlChange(MIDICable& cable, uint8_t cc, bool on, int32_t midiChan
 		sessionView.launchpadTogglePlayStop();
 		return true;
 	case launchpad_programmer_map::cc::kCaptureMidi:
+		if (viewMode == ViewMode::Note && launchpad_note_mode::handleGrooveCapture()) {
+			markLaunchpadInputNeedsSync();
+			return true;
+		}
 		sessionView.launchpadToggleRecord();
 		return true;
 	default:
@@ -589,7 +608,8 @@ void periodicSyncIfNeeded() {
 
 	now = AudioEngine::audioSampleTimer;
 	uint32_t interval = kPeriodicSyncSamples;
-	if (launchCountdownActive() || sessionView.launchpadMirrorWantsFastSync()) {
+	if (launchCountdownActive() || sessionView.launchpadMirrorWantsFastSync()
+	    || (viewMode == ViewMode::Note && launchpad_note_mode::grooveWantsFastSync())) {
 		interval = kCountdownSyncSamples;
 	}
 	if (now - lastPeriodicSyncTime < interval) {

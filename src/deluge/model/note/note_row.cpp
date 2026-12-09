@@ -29,6 +29,7 @@
 #include "model/drum/drum_name.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
+#include "model/groove/groove.h"
 #include "model/instrument/kit.h"
 #include "model/iterance/iterance_migration.h"
 #include "model/note/copied_note_row.h"
@@ -66,11 +67,15 @@ NoteRow::NoteRow(int16_t newY) {
 	fillValue = FillMode::OFF;
 	loopLengthIfIndependent = 0;
 	sequenceDirectionMode = SequenceDirection::OBEY_PARENT;
+	grooveState = nullptr;
+	grooveRole = groove::kRoleAuto;
 	exportStem = false;
 }
 
 NoteRow::~NoteRow() {
 	deleteOldDrumNames(false);
+	groove::destroyRowState(grooveState);
+	grooveState = nullptr;
 }
 
 void NoteRow::deleteParamManager(bool shouldUpdatePointer) {
@@ -96,6 +101,7 @@ Error NoteRow::beenCloned(ModelStackWithNoteRow* modelStack, bool shouldFlattenR
 
 	firstOldDrumName = nullptr;
 	ignoreNoteOnsBefore_ = 0;
+	grooveState = nullptr; // Runtime Groove state belongs to the original row; the role override is kept
 	// sequenced = false;
 
 	int32_t effectiveLength = modelStack->getLoopLength();
@@ -2047,6 +2053,24 @@ int32_t NoteRow::processCurrentPos(ModelStackWithNoteRow* modelStack, int32_t ti
 	bool playingReversedNow = modelStack->isCurrentlyPlayingReversed();
 	bool didPingpong = false;
 
+	// Groove Bank: swap in a queued pattern when the row is at the start of its loop (forward playback only, and
+	// not while the clip is being recorded into).
+	if (grooveState != nullptr && grooveState->hasPending && !playingReversedNow
+	    && !clip->getCurrentlyRecordingLinearly()) {
+		bool atLoopStart;
+		if (hasIndependentPlayPos()) {
+			atLoopStart = lastProcessedPosIfIndependent >= effectiveLength; // About to wrap, below
+		}
+		else {
+			int32_t clipPos = clip->lastProcessedPos;
+			atLoopStart = clipPos == 0 || (clipPos > 0 && clipPos < ticksSinceLast); // Wrapped since last time
+		}
+		if (atLoopStart) {
+			groove::applyPendingAtLoopStart(modelStack, this);
+			effectiveLength = modelStack->getLoopLength();
+		}
+	}
+
 	// If we have an independent play-pos, we need to check if we've reached the end (right of left) of this NoteRow.
 	if (hasIndependentPlayPos()) {
 
@@ -3350,6 +3374,11 @@ Error NoteRow::readFromFile(Deserializer& reader, int32_t* minY, InstrumentClip*
 			sequenceDirectionMode = stringToSequenceDirectionMode(reader.readTagOrAttributeValue());
 		}
 
+		else if (!strcmp(tagName, "grooveRole")) {
+			int32_t role = reader.readTagOrAttributeValueInt();
+			grooveRole = (role >= 0 && role < groove::kNumRoles) ? static_cast<int8_t>(role) : groove::kRoleAuto;
+		}
+
 		else if (!strcmp(tagName, "bendRange")) {
 			newBendRange = reader.readTagOrAttributeValueInt();
 		}
@@ -3686,6 +3715,9 @@ void NoteRow::writeToFile(Serializer& writer, int32_t drumIndex, InstrumentClip*
 	}
 	if (sequenceDirectionMode != SequenceDirection::OBEY_PARENT) {
 		writer.writeAttribute("sequenceDirection", sequenceDirectionModeToString(sequenceDirectionMode));
+	}
+	if (forKit && grooveRole >= 0) {
+		writer.writeAttribute("grooveRole", grooveRole);
 	}
 
 	if (notes.getNumElements()) {

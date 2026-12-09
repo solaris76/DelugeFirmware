@@ -15,9 +15,11 @@
 #include "gui/ui/keyboard/layout/expressive_chords.h"
 #include "gui/ui/keyboard/notes_state.h"
 #include "gui/ui/keyboard/state_data.h"
+#include "hid/display/display.h"
 #include "io/midi/device_specific/launchpad_extension.h"
 #include "io/midi/midi_engine.h"
 #include "model/clip/instrument_clip.h"
+#include "model/groove/groove.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/melodic_instrument.h"
@@ -568,8 +570,197 @@ void syncKitRepeatLeds(RGB launchpadImage[][kDisplayWidth + kSideBarWidth],
 	}
 }
 
+// ---- Groove Bank page (kit Note mode, toggled with the Note button) ----
+// Columns = kit rows (grooveRowScroll + x), pads up each column = bank slots (groovePage * 8 + y).
+
+constexpr int32_t kGrooveSlotsPerPage = kDisplayHeight;
+constexpr int32_t kGrooveRoleRowTopY = kDisplayHeight - 1;
+// Scene column (Deluge row numbering, 0 = bottom). 7, 1 and 0 stay metronome / redo / undo.
+constexpr int32_t kGrooveSceneRandomRole[groove::kNumRoles] = {6, 5, 4, 3}; // Kick, snare, hat, perc
+constexpr int32_t kGrooveSceneRandomAll = 2;
+
+bool kitGrooveMode = false;
+int32_t grooveRowScroll = 0;
+int32_t groovePage = 0;
+int8_t grooveHeldX = -1;
+int8_t grooveHeldY = -1;
+bool grooveHeldUsed = false;
+bool grooveLoadRequested = false; // Banks wanted but the card's file reader was busy; retried from LED sync
+
+RGB colourForRole(groove::Role role) {
+	switch (role) {
+	case groove::Role::KICK:
+		return RGB{255, 40, 20};
+	case groove::Role::SNARE:
+		return RGB{255, 170, 0};
+	case groove::Role::HAT:
+		return RGB{0, 200, 255};
+	default:
+		return RGB{200, 60, 255};
+	}
+}
+
+bool groovePulseOn() {
+	return ((AudioEngine::audioSampleTimer / (kSampleRate / 4)) & 1) != 0;
+}
+
+int32_t grooveMaxRowScroll(InstrumentClip* clip) {
+	return std::max<int32_t>(0, clip->noteRows.getNumElements() - kLaunchpadWidth);
+}
+
+NoteRow* grooveRowForColumn(InstrumentClip* clip, int32_t x) {
+	int32_t index = grooveRowScroll + x;
+	if (x < 0 || x >= kLaunchpadWidth || index < 0 || index >= clip->noteRows.getNumElements()) {
+		return nullptr;
+	}
+	return clip->noteRows.getElement(index);
+}
+
+void grooveShowRowPopup(NoteRow* noteRow, int32_t slot) {
+	char buffer[24];
+	snprintf(buffer, sizeof(buffer), "%s %d", groove::roleName(groove::getRole(noteRow)), (int)slot + 1);
+	display->popupTextTemporary(buffer);
+}
+
+/// Load (or reload) the banks now if the card's file reader is free, otherwise as soon as it is.
+void tryLoadGrooveBanks() {
+	if (groove::loadBanks() == groove::LoadResult::BUSY) {
+		grooveLoadRequested = true;
+		return;
+	}
+	grooveLoadRequested = false;
+	int32_t total = groove::totalPatterns();
+	char buffer[24];
+	if (total) {
+		snprintf(buffer, sizeof(buffer), "%d GROOVES", (int)total);
+	}
+	else {
+		snprintf(buffer, sizeof(buffer), "NO GROOVES");
+	}
+	display->popupTextTemporary(buffer);
+}
+
+void enterGrooveMode() {
+	grooveHeldX = -1;
+	grooveHeldY = -1;
+	grooveHeldUsed = false;
+	if (!groove::banksLoaded()) {
+		tryLoadGrooveBanks();
+	}
+	else {
+		display->popupTextTemporary(groove::totalPatterns() ? "GROOVE" : "NO GROOVES");
+	}
+}
+
+void queueRandomForRole(InstrumentClip* clip, groove::Role role, bool allRoles) {
+	for (int32_t i = 0; i < clip->noteRows.getNumElements(); i++) {
+		NoteRow* noteRow = clip->noteRows.getElement(i);
+		if (noteRow->drum == nullptr) {
+			continue;
+		}
+		if (allRoles || groove::getRole(noteRow) == role) {
+			groove::queueRandom(clip, noteRow);
+		}
+	}
+}
+
+/// Action for a released slot pad (acting on release lets "hold slot + Capture" work without queueing first).
+void grooveSlotPressed(InstrumentClip* clip, int32_t x, int32_t y) {
+	NoteRow* noteRow = grooveRowForColumn(clip, x);
+	if (noteRow == nullptr) {
+		return;
+	}
+
+	if (launchpad_extension::isSessionButtonHeld()) {
+		launchpad_extension::notifySessionHoldUsedForPad();
+		if (y == kGrooveRoleRowTopY) {
+			groove::cycleRole(noteRow);
+			display->popupTextTemporary(groove::roleName(groove::getRole(noteRow)));
+		}
+		else if (groove::queueHome(clip, noteRow)) {
+			display->popupTextTemporary("HOME");
+		}
+		return;
+	}
+
+	int32_t slot = groovePage * kGrooveSlotsPerPage + y;
+	bool isActive = groove::getActiveSlot(noteRow) == slot && !groove::hasPending(noteRow);
+	if (isActive) {
+		if (groove::queueHome(clip, noteRow)) {
+			display->popupTextTemporary("HOME");
+		}
+		return;
+	}
+	if (groove::queueSlot(clip, noteRow, slot)) {
+		grooveShowRowPopup(noteRow, slot);
+	}
+}
+
+bool handleGroovePad(InstrumentClip* clip, int32_t x, int32_t y, bool on) {
+	if (on) {
+		grooveHeldX = static_cast<int8_t>(x);
+		grooveHeldY = static_cast<int8_t>(y);
+		grooveHeldUsed = false;
+		return true;
+	}
+
+	if (grooveHeldX == x && grooveHeldY == y) {
+		if (!grooveHeldUsed) {
+			grooveSlotPressed(clip, x, y);
+		}
+		grooveHeldX = -1;
+		grooveHeldY = -1;
+		grooveHeldUsed = false;
+	}
+	return true;
+}
+
+void syncGrooveLeds(InstrumentClip* clip, RGB launchpadImage[][kDisplayWidth + kSideBarWidth],
+                    uint8_t launchpadOccupancyMask[][kDisplayWidth + kSideBarWidth]) {
+	bool pulse = groovePulseOn();
+	for (int32_t x = 0; x < kLaunchpadWidth; x++) {
+		NoteRow* noteRow = grooveRowForColumn(clip, x);
+		if (noteRow == nullptr) {
+			continue;
+		}
+		groove::Role role = groove::getRole(noteRow);
+		RGB roleColour = colourForRole(role);
+		int32_t count = groove::bankSize(role);
+		int32_t active = groove::getActiveSlot(noteRow);
+		bool pending = groove::hasPending(noteRow);
+		int32_t pendingSlot = groove::getPendingSlot(noteRow);
+
+		for (int32_t y = 0; y < kDisplayHeight; y++) {
+			int32_t slot = groovePage * kGrooveSlotsPerPage + y;
+			if (slot >= count) {
+				continue;
+			}
+			RGB colour = dimForLaunchpadInactive(roleColour);
+			if (pending && slot == pendingSlot) {
+				colour = pulse ? roleColour : white;
+			}
+			else if (slot == active) {
+				colour = (pending && pulse) ? dimForLaunchpadInactive(roleColour) : roleColour;
+			}
+			if (grooveHeldX == x && grooveHeldY == y) {
+				colour = white;
+			}
+			launchpadImage[y][x] = colour;
+			launchpadOccupancyMask[y][x] = 64;
+		}
+	}
+}
+
 void syncKitLeds(InstrumentClip* clip, RGB launchpadImage[][kDisplayWidth + kSideBarWidth],
                  uint8_t launchpadOccupancyMask[][kDisplayWidth + kSideBarWidth]) {
+	groove::collectGarbage(clip); // Also outside the Groove page: rows keep looping after you leave it
+	if (kitGrooveMode) {
+		if (grooveLoadRequested) {
+			tryLoadGrooveBanks();
+		}
+		syncGrooveLeds(clip, launchpadImage, launchpadOccupancyMask);
+		return;
+	}
 	for (int32_t y = 0; y < kKitDisplayRows; y++) {
 		for (int32_t x = 0; x < kLaunchpadWidth; x++) {
 			int32_t drumIndex = kitDrumIndexFromPad(x, y, clip);
@@ -706,6 +897,20 @@ bool handleScroll(int32_t offsetX, int32_t offsetY) {
 		return false;
 	}
 
+	if (layoutFor(clip) == LayoutKind::Kit && kitGrooveMode) {
+		if (offsetX != 0) {
+			grooveRowScroll = std::clamp<int32_t>(grooveRowScroll + offsetX, 0, grooveMaxRowScroll(clip));
+		}
+		if (offsetY != 0) {
+			int32_t maxPage = (groove::kMaxPatternsPerBank / kGrooveSlotsPerPage) - 1;
+			groovePage = std::clamp<int32_t>(groovePage + offsetY, 0, maxPage);
+			char buffer[16];
+			snprintf(buffer, sizeof(buffer), "PAGE %d", (int)groovePage + 1);
+			display->popupTextTemporary(buffer);
+		}
+		return true;
+	}
+
 	if (layoutFor(clip) == LayoutKind::Kit) {
 		auto& state = clip->keyboardState.drums;
 		int32_t offset = offsetX + (offsetY * kLaunchpadWidth);
@@ -740,6 +945,10 @@ bool handlePad(MIDICable& cable, int32_t x, int32_t y, uint8_t velocity, bool on
 	InstrumentClip* clip = noteModeClip();
 	if (clip == nullptr) {
 		return false;
+	}
+
+	if (layoutFor(clip) == LayoutKind::Kit && kitGrooveMode) {
+		return handleGroovePad(clip, x, y, on);
 	}
 
 	if (layoutFor(clip) == LayoutKind::Kit) {
@@ -850,7 +1059,7 @@ bool handlePadPressure(int32_t x, int32_t y, uint8_t pressure) {
 	}
 
 	if (layoutFor(clip) == LayoutKind::Kit) {
-		if (y >= kKitDisplayRows) {
+		if (kitGrooveMode || y >= kKitDisplayRows) {
 			return false;
 		}
 		updateHeldPadVelocity(x, y, pressure);
@@ -902,7 +1111,7 @@ bool handleChannelPressure(uint8_t pressure) {
 }
 
 void serviceRepeats() {
-	if (!kitRepeatEnabled || noteModeCable == nullptr) {
+	if (!kitRepeatEnabled || kitGrooveMode || noteModeCable == nullptr) {
 		return;
 	}
 
@@ -973,6 +1182,10 @@ void resetState() {
 	kitRepeatEnabled = false;
 	kitRepeatDivision = KitRepeatDivision::Sixteenth;
 	melodicSubMode = MelodicSubMode::Isomorphic;
+	kitGrooveMode = false;
+	grooveHeldX = -1;
+	grooveHeldY = -1;
+	grooveLoadRequested = false;
 }
 
 void releaseAllHeldPads(MIDICable& cable, int32_t midiChannel) {
@@ -1020,6 +1233,104 @@ bool toggleExpressiveChordsSubMode(MIDICable& cable, int32_t midiChannel) {
 	                                                                      : MelodicSubMode::ExpressiveChords;
 	if (melodicSubMode == MelodicSubMode::ExpressiveChords) {
 		getExpressiveChordsLayout().refreshSlotColours();
+	}
+	return true;
+}
+
+bool toggleKitGrooveMode(MIDICable& cable, int32_t midiChannel) {
+	InstrumentClip* clip = noteModeClip();
+	if (clip == nullptr || layoutFor(clip) != LayoutKind::Kit) {
+		return false;
+	}
+
+	releaseAllHeldPads(cable, midiChannel);
+	kitGrooveMode = !kitGrooveMode;
+	if (kitGrooveMode) {
+		grooveRowScroll = std::clamp<int32_t>(grooveRowScroll, 0, grooveMaxRowScroll(clip));
+		enterGrooveMode();
+	}
+	return true;
+}
+
+bool isKitGrooveActive() {
+	InstrumentClip* clip = noteModeClip();
+	return kitGrooveMode && clip != nullptr && layoutFor(clip) == LayoutKind::Kit;
+}
+
+bool grooveWantsFastSync() {
+	return isKitGrooveActive() && (grooveLoadRequested || groove::anyPending(noteModeClip()));
+}
+
+bool handleGrooveSceneButton(int32_t sceneRow, bool on) {
+	if (!isKitGrooveActive()) {
+		return false;
+	}
+	InstrumentClip* clip = noteModeClip();
+
+	if (sceneRow == kGrooveSceneRandomAll) {
+		if (on) {
+			queueRandomForRole(clip, groove::Role::PERC, true);
+			display->popupTextTemporary("RANDOM ALL");
+		}
+		return true;
+	}
+	for (int32_t r = 0; r < groove::kNumRoles; r++) {
+		if (sceneRow == kGrooveSceneRandomRole[r]) {
+			if (on) {
+				groove::Role role = static_cast<groove::Role>(r);
+				queueRandomForRole(clip, role, false);
+				char buffer[24];
+				snprintf(buffer, sizeof(buffer), "RANDOM %s", groove::roleName(role));
+				display->popupTextTemporary(buffer);
+			}
+			return true;
+		}
+	}
+	return false;
+}
+
+bool grooveSceneColour(int32_t sceneRow, RGB& outColour) {
+	if (!isKitGrooveActive()) {
+		return false;
+	}
+	if (sceneRow == kGrooveSceneRandomAll) {
+		outColour = dimForLaunchpadInactive(white);
+		return true;
+	}
+	for (int32_t r = 0; r < groove::kNumRoles; r++) {
+		if (sceneRow == kGrooveSceneRandomRole[r]) {
+			groove::Role role = static_cast<groove::Role>(r);
+			outColour = groove::bankSize(role) ? dimForLaunchpadInactive(colourForRole(role)) : black;
+			return true;
+		}
+	}
+	return false;
+}
+
+bool handleGrooveCapture() {
+	if (!isKitGrooveActive() || grooveHeldX < 0) {
+		return false;
+	}
+	InstrumentClip* clip = noteModeClip();
+	grooveHeldUsed = true;
+
+	if (launchpad_extension::isSessionButtonHeld()) {
+		// Hold Session + slot + Capture: reload all banks from the card
+		launchpad_extension::notifySessionHoldUsedForPad();
+		tryLoadGrooveBanks();
+		return true;
+	}
+
+	NoteRow* noteRow = grooveRowForColumn(clip, grooveHeldX);
+	if (noteRow == nullptr) {
+		return true;
+	}
+	int32_t slot = groovePage * kGrooveSlotsPerPage + grooveHeldY;
+	if (groove::captureRowToSlot(clip, noteRow, slot)) {
+		display->popupTextTemporary("CAPTURED");
+	}
+	else {
+		display->popupTextTemporary("CAPTURE FAILED");
 	}
 	return true;
 }
