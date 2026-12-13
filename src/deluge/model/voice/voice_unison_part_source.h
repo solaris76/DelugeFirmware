@@ -31,13 +31,17 @@ class VoiceSample;
 class LivePitchShifter;
 class DxVoice;
 
+namespace deluge::dsp::machine {
+class DrumVoice;
+}
+
 class VoiceUnisonPartSource {
 public:
 	VoiceUnisonPartSource() = default;
 	~VoiceUnisonPartSource();
 	bool noteOn(Voice* voice, Source* source, VoiceSamplePlaybackGuide* voiceSource, uint32_t samplesLate,
 	            uint32_t oscPhase, bool resetEverything, SynthMode synthMode, uint8_t velocity);
-	void unassign(bool deletingSong);
+	void unassign(bool deletingSong, bool keepDrum = false);
 	bool getPitchAndSpeedParams(Source* source, VoiceSamplePlaybackGuide* voiceSource, uint32_t* phaseIncrement,
 	                            uint32_t* timeStretchRatio, uint32_t* noteLengthInSamples);
 	uint32_t getSpeedParamForNoSyncing(Source* source, int32_t phaseIncrement, int32_t pitchAdjustNeutralValue);
@@ -56,6 +60,7 @@ public:
 	LivePitchShifter* livePitchShifter = nullptr;
 	gsl::owner<DxVoice*> dxVoice = nullptr;
 	deluge::dsp::machine::MachineVoiceState machineState{};
+	gsl::owner<deluge::dsp::machine::DrumVoice*> drumVoice = nullptr;
 
 private:
 	int32_t stretchToUndoPitchNeutral_ = 0;

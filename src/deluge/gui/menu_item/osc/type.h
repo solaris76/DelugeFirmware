@@ -72,12 +72,8 @@ public:
 		out.push_back(OscType::SAMPLE);
 
 		if (mayUseMachine(sourceId_)) {
+			out.push_back(OscType::DRUM);
 			out.push_back(OscType::WAVETONE);
-			out.push_back(OscType::FM_DRUM);
-			out.push_back(OscType::PERC);
-			out.push_back(OscType::SKIN);
-			out.push_back(OscType::RESONATOR);
-			out.push_back(OscType::SY_OSC);
 		}
 
 		if (mayUseDx()) {
@@ -121,8 +117,7 @@ public:
 		const auto needs_unassignment = {
 		    OscType::INPUT_L,   OscType::INPUT_R,   OscType::INPUT_STEREO, OscType::SAMPLE,    OscType::DX7,
 		    OscType::WAVETABLE, OscType::SUPERSAW,  OscType::PHI_MORPH,    OscType::PHI_STAIR, OscType::PHI_WEAVE,
-		    OscType::PHI_VOX,   OscType::PHI_SWARM, OscType::PHI_GENDY,    OscType::WAVETONE,  OscType::FM_DRUM,
-		    OscType::PERC,      OscType::SKIN,      OscType::RESONATOR,    OscType::SY_OSC,
+		    OscType::PHI_VOX,   OscType::PHI_SWARM, OscType::PHI_GENDY,    OscType::WAVETONE,  OscType::DRUM,
 		};
 
 		if (util::one_of(oldValue, needs_unassignment) || util::one_of(newValue, needs_unassignment)) {
@@ -195,23 +190,11 @@ public:
 			case OscType::DX7:
 				options.emplace_back(l10n::getView(STRING_FOR_DX7));
 				break;
+			case OscType::DRUM:
+				options.emplace_back(l10n::getView(STRING_FOR_DRUM));
+				break;
 			case OscType::WAVETONE:
 				options.emplace_back(l10n::getView(STRING_FOR_WAVETONE));
-				break;
-			case OscType::FM_DRUM:
-				options.emplace_back(l10n::getView(STRING_FOR_FM_DRUM));
-				break;
-			case OscType::PERC:
-				options.emplace_back(l10n::getView(STRING_FOR_PERC));
-				break;
-			case OscType::SKIN:
-				options.emplace_back(l10n::getView(STRING_FOR_SKIN));
-				break;
-			case OscType::RESONATOR:
-				options.emplace_back(l10n::getView(STRING_FOR_RESONATOR));
-				break;
-			case OscType::SY_OSC:
-				options.emplace_back(l10n::getView(STRING_FOR_SY_OSC));
 				break;
 			case OscType::INPUT_L:
 				if (!(AudioEngine::micPluggedIn || AudioEngine::lineInPluggedIn)) {
@@ -289,18 +272,10 @@ public:
 				return OLED::phiGendyIcon;
 			case OscType::PHI_STAIR:
 				return OLED::phiStairIcon;
+			case OscType::DRUM:
+				return OLED::drumIcon;
 			case OscType::WAVETONE:
 				return OLED::waveToneIcon;
-			case OscType::FM_DRUM:
-				return OLED::fmDrumIcon;
-			case OscType::PERC:
-				return OLED::percIcon;
-			case OscType::SKIN:
-				return OLED::percIcon;
-			case OscType::RESONATOR:
-				return OLED::percIcon;
-			case OscType::SY_OSC:
-				return OLED::fmDrumIcon;
 			default:
 				return OLED::sineIcon;
 			}

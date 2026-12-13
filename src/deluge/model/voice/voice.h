@@ -107,7 +107,8 @@ public:
 	void changeNoteCode(ModelStackWithSoundFlags* modelStack, int32_t newNoteCodeBeforeArpeggiation,
 	                    int32_t newNoteCodeAfterArpeggiation, int32_t newInputMIDIChannel, const int16_t* newMPEValues);
 	bool hasReleaseStage();
-	void unassignStuff(bool deletingSong);
+	/// keepDrums is for when this Voice is about to be reused: a drum that is struck again carries on ringing.
+	void unassignStuff(bool deletingSong, bool keepDrums = false);
 	[[nodiscard]] uint32_t getPriorityRating() const;
 	void expressionEventImmediate(const Sound& sound, int32_t voiceLevelValue, int32_t s);
 	void expressionEventSmooth(int32_t newValue, int32_t s);

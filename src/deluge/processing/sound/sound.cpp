@@ -1677,7 +1677,7 @@ void Sound::noteOnPostArpeggiator(ModelStackWithSoundFlags* modelStack, int32_t 
 					it = voices_.erase(it);
 					continue; // `it` increment happened on the line above, immediately continue the loop
 				}
-				voice->unassignStuff(false);
+				voice->unassignStuff(false, true);
 				voiceToReuse = &voice;
 			}
 			it++;
@@ -1963,7 +1963,7 @@ justSwitchOff:
 }
 
 bool Sound::allowNoteTails(ModelStackWithSoundFlags* modelStack, bool disregardSampleLoop) {
-	// Return yes unless all active sources are play-once samples, or envelope 0 has no sustain
+	// Return yes unless all active sources are play-once samples or drums, or envelope 0 has no sustain
 
 	// If arp on, then definitely yes
 	ArpeggiatorSettings* arpSettings = getArpSettings((InstrumentClip*)modelStack->getTimelineCounterAllowNull());
@@ -1990,6 +1990,11 @@ bool Sound::allowNoteTails(ModelStackWithSoundFlags* modelStack, bool disregardS
 		bool sourceEverActive = modelStack->checkSourceEverActiveDisregardingMissingSample(s);
 
 		anyActiveSources = sourceEverActive || anyActiveSources;
+
+		// A drum rings for as long as its own Decay says, however short the note
+		if (sources[s].oscType == OscType::DRUM) {
+			continue;
+		}
 
 		if (sourceEverActive
 		    && (sources[s].oscType != OscType::SAMPLE || sources[s].repeatMode != SampleRepeatMode::ONCE
@@ -3578,35 +3583,22 @@ Error Sound::readSourceFromFile(Deserializer& reader, int32_t s, ParamManagerFor
 			source->phiStereoZone = reader.readTagOrAttributeValueInt();
 			reader.exitTag("phiStereoZone");
 		}
-		else if (!strcmp(tagName, "fmdrumPatch")) {
-			auto* patch = source->ensureFmDrumPatch();
-			reader.readTagOrAttributeValueHexBytes(reinterpret_cast<uint8_t*>(patch), sizeof(*patch));
-			reader.exitTag("fmdrumPatch");
-		}
 		else if (!strcmp(tagName, "wavetonePatch")) {
 			auto* patch = source->ensureWaveTonePatch();
 			reader.readTagOrAttributeValueHexBytes(reinterpret_cast<uint8_t*>(patch), sizeof(*patch));
 			reader.exitTag("wavetonePatch");
 		}
-		else if (!strcmp(tagName, "percPatch")) {
-			auto* patch = source->ensurePercPatch();
+		else if (!strcmp(tagName, "drumPatch")) {
+			auto* patch = source->ensureDrumPatch();
 			reader.readTagOrAttributeValueHexBytes(reinterpret_cast<uint8_t*>(patch), sizeof(*patch));
-			reader.exitTag("percPatch");
+			patch->sanitize();
+			reader.exitTag("drumPatch");
 		}
-		else if (!strcmp(tagName, "skinPatch")) {
-			auto* patch = source->ensureSkinPatch();
-			reader.readTagOrAttributeValueHexBytes(reinterpret_cast<uint8_t*>(patch), sizeof(*patch));
-			reader.exitTag("skinPatch");
-		}
-		else if (!strcmp(tagName, "resonatorPatch")) {
-			auto* patch = source->ensureResonatorPatch();
-			reader.readTagOrAttributeValueHexBytes(reinterpret_cast<uint8_t*>(patch), sizeof(*patch));
-			reader.exitTag("resonatorPatch");
-		}
-		else if (!strcmp(tagName, "syOscPatch")) {
-			auto* patch = source->ensureSyOscPatch();
-			reader.readTagOrAttributeValueHexBytes(reinterpret_cast<uint8_t*>(patch), sizeof(*patch));
-			reader.exitTag("syOscPatch");
+		else if (auto const* retired = deluge::dsp::machine::findRetiredDrumEngine(tagName)) {
+			uint8_t mode = 0;
+			reader.readTagOrAttributeValueHexBytes(&mode, 1);
+			source->ensureDrumPatch()->loadPreset(retired->presetForMode(mode));
+			reader.exitTag(retired->patchTag);
 		}
 		/*
 		else if (!strcmp(tagName, "sampleSync")) {
@@ -3958,40 +3950,16 @@ void Sound::writeSourceToFile(Serializer& writer, int32_t s, char const* tagName
 		}
 		else if (source->isMachineOsc() && synthMode != SynthMode::FM) {
 			switch (source->oscType) {
-			case OscType::FM_DRUM:
-				if (source->fmDrumPatch) {
-					writer.writeAttributeHexBytes("fmdrumPatch", reinterpret_cast<uint8_t*>(source->fmDrumPatch),
-					                              sizeof(*source->fmDrumPatch));
-				}
-				break;
 			case OscType::WAVETONE:
 				if (source->waveTonePatch) {
 					writer.writeAttributeHexBytes("wavetonePatch", reinterpret_cast<uint8_t*>(source->waveTonePatch),
 					                              sizeof(*source->waveTonePatch));
 				}
 				break;
-			case OscType::PERC:
-				if (source->percPatch) {
-					writer.writeAttributeHexBytes("percPatch", reinterpret_cast<uint8_t*>(source->percPatch),
-					                              sizeof(*source->percPatch));
-				}
-				break;
-			case OscType::SKIN:
-				if (source->skinPatch) {
-					writer.writeAttributeHexBytes("skinPatch", reinterpret_cast<uint8_t*>(source->skinPatch),
-					                              sizeof(*source->skinPatch));
-				}
-				break;
-			case OscType::RESONATOR:
-				if (source->resonatorPatch) {
-					writer.writeAttributeHexBytes("resonatorPatch", reinterpret_cast<uint8_t*>(source->resonatorPatch),
-					                              sizeof(*source->resonatorPatch));
-				}
-				break;
-			case OscType::SY_OSC:
-				if (source->syOscPatch) {
-					writer.writeAttributeHexBytes("syOscPatch", reinterpret_cast<uint8_t*>(source->syOscPatch),
-					                              sizeof(*source->syOscPatch));
+			case OscType::DRUM:
+				if (source->drumPatch) {
+					writer.writeAttributeHexBytes("drumPatch", reinterpret_cast<uint8_t*>(source->drumPatch),
+					                              sizeof(*source->drumPatch));
 				}
 				break;
 			default:

@@ -18,6 +18,7 @@
 #include "model/voice/voice_unison_part_source.h"
 #include "dsp/dx/dx7note.h"
 #include "dsp/dx/engine.h"
+#include "dsp/machine/drum_voice.h"
 #include "memory/general_memory_allocator.h"
 #include "model/sample/sample_cache.h"
 #include "model/song/song.h"
@@ -86,6 +87,17 @@ bool VoiceUnisonPartSource::noteOn(Voice* voice, Source* source, VoiceSamplePlay
 	}
 	else if (synthMode != SynthMode::FM && source->isMachineOsc()) {
 		machineState.reset();
+		if (source->oscType == OscType::DRUM) {
+			if (drumVoice
+			    == nullptr) { // Otherwise we're restarting this voice, so strike the drum that's still ringing
+				void* memory = GeneralMemoryAllocator::get().allocMaxSpeed(sizeof(deluge::dsp::machine::DrumVoice));
+				if (memory == nullptr) {
+					return false;
+				}
+				drumVoice = new (memory) deluge::dsp::machine::DrumVoice();
+			}
+			drumVoice->noteOn(velocity);
+		}
 		if (oscRetriggerPhase != 0xFFFFFFFF) {
 			oscPos = oscRetriggerPhase;
 		}
@@ -106,7 +118,7 @@ bool VoiceUnisonPartSource::noteOn(Voice* voice, Source* source, VoiceSamplePlay
 	return true;
 }
 
-void VoiceUnisonPartSource::unassign(bool deletingSong) {
+void VoiceUnisonPartSource::unassign(bool deletingSong, bool keepDrum) {
 	active = false;
 	if (voiceSample != nullptr) {
 		voiceSample->beenUnassigned(deletingSong);
@@ -117,6 +129,12 @@ void VoiceUnisonPartSource::unassign(bool deletingSong) {
 	if (dxVoice != nullptr) {
 		dxEngine->dxVoiceUnassigned(dxVoice);
 		dxVoice = nullptr;
+	}
+
+	if (drumVoice != nullptr && !keepDrum) {
+		drumVoice->~DrumVoice();
+		delugeDealloc(drumVoice);
+		drumVoice = nullptr;
 	}
 
 	if (livePitchShifter != nullptr) {

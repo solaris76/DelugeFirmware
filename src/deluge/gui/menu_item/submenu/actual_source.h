@@ -40,23 +40,11 @@ public:
 			else if (deluge::dsp::machine::isMachineOscType(source.oscType)) {
 				l10n::String typeStr = l10n::String::STRING_FOR_WAVETONE;
 				switch (source.oscType) {
+				case OscType::DRUM:
+					typeStr = l10n::String::STRING_FOR_DRUM;
+					break;
 				case OscType::WAVETONE:
 					typeStr = l10n::String::STRING_FOR_WAVETONE;
-					break;
-				case OscType::FM_DRUM:
-					typeStr = l10n::String::STRING_FOR_FM_DRUM;
-					break;
-				case OscType::PERC:
-					typeStr = l10n::String::STRING_FOR_PERC;
-					break;
-				case OscType::SKIN:
-					typeStr = l10n::String::STRING_FOR_SKIN;
-					break;
-				case OscType::RESONATOR:
-					typeStr = l10n::String::STRING_FOR_RESONATOR;
-					break;
-				case OscType::SY_OSC:
-					typeStr = l10n::String::STRING_FOR_SY_OSC;
 					break;
 				default:
 					break;

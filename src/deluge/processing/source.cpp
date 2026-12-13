@@ -63,12 +63,8 @@ Source::~Source() {
 		dxPatch = nullptr;
 	}
 	destructAllMultiRanges();
-	delete fmDrumPatch;
 	delete waveTonePatch;
-	delete percPatch;
-	delete skinPatch;
-	delete resonatorPatch;
-	delete syOscPatch;
+	delete drumPatch;
 	delete phiMorphCache;
 	delete phiWeaveCache;
 	delete phiVoxCache;
@@ -323,10 +319,6 @@ doChangeType:
 	}
 	else if (deluge::dsp::machine::isMachineOscType(oscType)) {
 		ensureMachinePatchForType(oscType);
-		// Entering Perc always starts from Metal factory defaults (fresh type, not leftover dials).
-		if (oscType == OscType::PERC && percPatch != nullptr) {
-			percPatch->loadRoleDefaults(0);
-		}
 	}
 }
 
@@ -343,35 +335,15 @@ DxPatch* Source::ensureDxPatch() {
 
 void Source::ensureMachinePatchForType(OscType type) {
 	switch (type) {
-	case OscType::FM_DRUM:
-		ensureFmDrumPatch();
-		break;
 	case OscType::WAVETONE:
 		ensureWaveTonePatch();
 		break;
-	case OscType::PERC:
-		ensurePercPatch();
-		break;
-	case OscType::SKIN:
-		ensureSkinPatch();
-		break;
-	case OscType::RESONATOR:
-		ensureResonatorPatch();
-		break;
-	case OscType::SY_OSC:
-		ensureSyOscPatch();
+	case OscType::DRUM:
+		ensureDrumPatch();
 		break;
 	default:
 		break;
 	}
-}
-
-deluge::dsp::machine::FmDrumPatch* Source::ensureFmDrumPatch() {
-	if (fmDrumPatch == nullptr) {
-		fmDrumPatch = new deluge::dsp::machine::FmDrumPatch();
-		fmDrumPatch->initDefaults();
-	}
-	return fmDrumPatch;
 }
 
 deluge::dsp::machine::WaveTonePatch* Source::ensureWaveTonePatch() {
@@ -382,36 +354,12 @@ deluge::dsp::machine::WaveTonePatch* Source::ensureWaveTonePatch() {
 	return waveTonePatch;
 }
 
-deluge::dsp::machine::PercPatch* Source::ensurePercPatch() {
-	if (percPatch == nullptr) {
-		percPatch = new deluge::dsp::machine::PercPatch();
-		percPatch->initDefaults();
+deluge::dsp::machine::DrumPatch* Source::ensureDrumPatch() {
+	if (drumPatch == nullptr) {
+		drumPatch = new deluge::dsp::machine::DrumPatch();
+		drumPatch->loadPreset(0);
 	}
-	return percPatch;
-}
-
-deluge::dsp::machine::SkinPatch* Source::ensureSkinPatch() {
-	if (skinPatch == nullptr) {
-		skinPatch = new deluge::dsp::machine::SkinPatch();
-		skinPatch->initDefaults();
-	}
-	return skinPatch;
-}
-
-deluge::dsp::machine::ResonatorPatch* Source::ensureResonatorPatch() {
-	if (resonatorPatch == nullptr) {
-		resonatorPatch = new deluge::dsp::machine::ResonatorPatch();
-		resonatorPatch->initDefaults();
-	}
-	return resonatorPatch;
-}
-
-deluge::dsp::machine::SyOscPatch* Source::ensureSyOscPatch() {
-	if (syOscPatch == nullptr) {
-		syOscPatch = new deluge::dsp::machine::SyOscPatch();
-		syOscPatch->initDefaults();
-	}
-	return syOscPatch;
+	return drumPatch;
 }
 
 /*
