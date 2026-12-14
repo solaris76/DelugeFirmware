@@ -26,7 +26,16 @@ void MIDICableUSBHosted::writeReferenceAttributesToFile(Serializer& writer) {
 
 void MIDICableUSBHosted::writeToFlash(uint8_t* memory) {
 	*(uint16_t*)memory = vendorId;
-	*(uint16_t*)(memory + 2) = productId;
+	// Flash only has 4 bytes. Pack port into the top 3 bits of productId so multi-port
+	// hosts (H4, etc.) rematch the same cable after Settings save / reboot.
+	// productId values above 0x1FFF are left unencoded (port 0 only).
+	if (productId <= 0x1FFF) {
+		*(uint16_t*)(memory + 2) =
+		    static_cast<uint16_t>((productId & 0x1FFF) | (static_cast<uint16_t>(portNumber & 0x7) << 13));
+	}
+	else {
+		*(uint16_t*)(memory + 2) = productId;
+	}
 }
 
 char const* MIDICableUSBHosted::getDisplayName() const {

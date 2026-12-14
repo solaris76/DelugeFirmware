@@ -419,6 +419,10 @@ extern "C" void hostedDeviceConfigured(int32_t ip, int32_t midiDeviceNum) {
 		}
 	}
 	recountSmallestMPEZones(); // Must be called after setting device->connectionFlags
+
+	// Flash MIDI > Commands refs are VID/PID(/port) only and were resolved before this device
+	// existed (or against a nameless stub). Re-bind now that real per-port cables are present.
+	FlashStorage::reResolveMIDIDeviceReferencesAfterUSBInit();
 	reloadUSBDeviceNamesAfterChange();
 
 	if (display->haveOLED()) {
@@ -575,6 +579,89 @@ static bool isUpstreamUSBVendorId(uint16_t vendor_id) {
 	       || vendor_id == VENDOR_ID_UPSTREAM_USB3;
 }
 
+// Hosted flash refs pack port in productId[15:13] when productId <= 0x1FFF (see writeToFlash).
+// Prefer connected / named cables so a nameless flash stub created at boot doesn't win over
+// the real "Device port N" entry created on enumerate.
+static MIDICableUSBHosted* findHostedMIDIDeviceByVidPidPort(uint16_t vendorId, uint16_t productId, uint8_t portNumber) {
+	MIDIRootComplexUSBHosted* root = getHosted();
+	if (root == nullptr) {
+		return nullptr;
+	}
+
+	auto& hostedMIDIDevices = root->getHostedMIDIDevices();
+	MIDICableUSBHosted* portConnected = nullptr;
+	MIDICableUSBHosted* portNamed = nullptr;
+	MIDICableUSBHosted* portAny = nullptr;
+	MIDICableUSBHosted* vidConnected = nullptr;
+	MIDICableUSBHosted* vidAny = nullptr;
+
+	for (int32_t j = 0; j < hostedMIDIDevices.getNumElements(); j++) {
+		auto* candidate = static_cast<MIDICableUSBHosted*>(hostedMIDIDevices.getElement(j));
+		if (candidate->vendorId != vendorId || candidate->productId != productId) {
+			continue;
+		}
+
+		bool const connected = candidate->connectionFlags != 0;
+		bool const named = !candidate->name.isEmpty();
+
+		if (candidate->portNumber == portNumber) {
+			if (connected && portConnected == nullptr) {
+				portConnected = candidate;
+			}
+			else if (named && portNamed == nullptr) {
+				portNamed = candidate;
+			}
+			else if (portAny == nullptr) {
+				portAny = candidate;
+			}
+		}
+		else if (connected && vidConnected == nullptr) {
+			vidConnected = candidate;
+		}
+		else if (vidAny == nullptr) {
+			vidAny = candidate;
+		}
+	}
+
+	if (portConnected != nullptr) {
+		return portConnected;
+	}
+	if (portNamed != nullptr) {
+		return portNamed;
+	}
+	if (portAny != nullptr) {
+		return portAny;
+	}
+	if (vidConnected != nullptr) {
+		return vidConnected;
+	}
+	return vidAny;
+}
+
+static MIDICable* readHostedCableFromFlash(uint16_t vendor_id, uint16_t raw_product) {
+	uint8_t port = static_cast<uint8_t>((raw_product >> 13) & 0x7);
+	uint16_t product_low = static_cast<uint16_t>(raw_product & 0x1FFF);
+
+	// New format / port 0 with low product IDs.
+	if (MIDICableUSBHosted* match = findHostedMIDIDeviceByVidPidPort(vendor_id, product_low, port)) {
+		return match;
+	}
+
+	// Legacy full 16-bit productId (no port packing), or productId > 0x1FFF.
+	if (raw_product != product_low) {
+		if (MIDICableUSBHosted* match = findHostedMIDIDeviceByVidPidPort(vendor_id, raw_product, 0)) {
+			return match;
+		}
+	}
+
+	uint16_t product_id = (port != 0) ? product_low : raw_product;
+	MIDICableUSBHosted* created = getOrCreateHostedMIDIDeviceFromDetails(nullptr, vendor_id, product_id);
+	if (created != nullptr) {
+		created->portNumber = port;
+	}
+	return created;
+}
+
 static MIDICable* readCableFromFlash(uint8_t const* memory) {
 	uint16_t vendor_id = *(uint16_t const*)memory;
 
@@ -603,7 +690,7 @@ static MIDICable* readCableFromFlash(uint8_t const* memory) {
 	}
 
 	uint16_t product_id = *(reinterpret_cast<uint16_t const*>(memory + 2));
-	return getOrCreateHostedMIDIDeviceFromDetails(nullptr, vendor_id, product_id);
+	return readHostedCableFromFlash(vendor_id, product_id);
 }
 
 namespace {
@@ -792,6 +879,9 @@ void writeDeviceReferenceToFlash(GlobalMIDICommand whichCommand, uint8_t* memory
 		// (or was cleared as stale during a USB role switch), keep the previous device sentinel
 		// so a Settings save doesn't wipe a still-valid note/channel mapping.
 		memcpy(memory, previousMemory, 4);
+		// Re-bind so the Commands menu doesn't show "Any MIDI device" after save when the
+		// live pointer was only temporarily stale.
+		command.cable = readCableFromFlash(memory);
 	}
 }
 
