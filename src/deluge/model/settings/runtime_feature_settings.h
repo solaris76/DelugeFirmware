@@ -51,8 +51,8 @@ enum RuntimeFeatureStateGeneratorCcOutput : uint32_t {
 enum class RuntimeFeatureStateShortcutOverlay : uint32_t { Off = 0, MenuOnly = 1, MenuAndClip = 2 };
 
 /// How many quadrature edges per gold-knob knobPos step. Normal matches stock (~¾ turn min→max);
-/// Fine ≈ 1½ turns; Slow ≈ 2¼ turns.
-enum RuntimeFeatureStateGoldKnobSensitivity : uint32_t { Normal = 0, Fine = 1, Slow = 2 };
+/// Fine ≈ 1½ turns. Legacy saved value 2 (old "Slow") is treated as Fine.
+enum RuntimeFeatureStateGoldKnobSensitivity : uint32_t { Normal = 0, Fine = 1 };
 
 /// Every setting needs to be declared in here
 enum RuntimeFeatureSettingType : uint32_t {

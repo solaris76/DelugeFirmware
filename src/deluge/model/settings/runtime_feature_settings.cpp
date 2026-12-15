@@ -139,10 +139,6 @@ static void SetupGoldKnobSensitivitySetting(RuntimeFeatureSetting& setting, delu
 	        .displayName = display->haveOLED() ? "Fine" : "FINE",
 	        .value = RuntimeFeatureStateGoldKnobSensitivity::Fine,
 	    },
-	    {
-	        .displayName = display->haveOLED() ? "Slow" : "SLOW",
-	        .value = RuntimeFeatureStateGoldKnobSensitivity::Slow,
-	    },
 	};
 }
 

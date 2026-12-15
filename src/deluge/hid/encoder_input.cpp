@@ -48,14 +48,12 @@ static uint32_t encodersWaitingForCardRoutineEnd;
 
 /// Edges required per knobPos step for the community Gold Knob Sensitivity setting.
 static int32_t goldKnobEdgesPerStep() {
-	switch (runtimeFeatureSettings.get(RuntimeFeatureSettingType::GoldKnobSensitivity)) {
-	case RuntimeFeatureStateGoldKnobSensitivity::Fine:
-		return 2;
-	case RuntimeFeatureStateGoldKnobSensitivity::Slow:
-		return 3;
-	default:
+	// Non-Normal (including legacy saved Slow=2) uses Fine.
+	if (runtimeFeatureSettings.get(RuntimeFeatureSettingType::GoldKnobSensitivity)
+	    == RuntimeFeatureStateGoldKnobSensitivity::Normal) {
 		return 1;
 	}
+	return 2;
 }
 
 void interpretEncodersTask() {
@@ -189,27 +187,34 @@ checkResult:
 			if (offset != 0) {
 				anything = true;
 
-				// Do it, only if
-				if (offset + modEncoderInitialTurnDirection[e] != 0) {
-					const int32_t edgesPerStep = goldKnobEdgesPerStep();
-					if ((modEncoderEdgeAccum[e] > 0 && offset < 0) || (modEncoderEdgeAccum[e] < 0 && offset > 0)) {
-						modEncoderEdgeAccum[e] = 0;
-					}
+				const int32_t edgesPerStep = goldKnobEdgesPerStep();
+				// Fine already needs multiple edges per step; don't also discard the first
+				// edge as a "wiggle" or hard-reset the accum on a one-edge bounce — that combo
+				// makes the knob feel stuck / like automation is holding the value.
+				const bool sensitivityGatesTravel = edgesPerStep > 1;
+
+				if (sensitivityGatesTravel || offset + modEncoderInitialTurnDirection[e] != 0) {
+					// Always feed acceleration with raw edges so slow Fine turns don't
+					// look like a 300ms+ gap and keep resetting the speed estimate.
+					const double speedMult = encoder.calcNextKnobSpeed(offset);
+
 					modEncoderEdgeAccum[e] += offset;
 					const int32_t steps = modEncoderEdgeAccum[e] / edgesPerStep;
 					modEncoderEdgeAccum[e] -= steps * edgesPerStep;
 
 					if (steps != 0) {
-						const int8_t stepOffset = static_cast<int8_t>(
-						    std::clamp(steps, static_cast<int32_t>(-128), static_cast<int32_t>(127)));
-						const int8_t offset_accelerated = stepOffset * encoder.calcNextKnobSpeed(stepOffset);
+						int32_t offset_accelerated = static_cast<int32_t>(steps * speedMult);
+						// Truncation of a fractional multiplier must not drop a committed step.
+						if (offset_accelerated == 0) {
+							offset_accelerated = (steps > 0) ? 1 : -1;
+						}
 						getCurrentUI()->modEncoderAction(e, offset_accelerated);
 					}
 
 					modEncoderInitialTurnDirection[e] = 0;
 				}
 
-				// Otherwise, write this off as an accidental wiggle
+				// Otherwise, write this off as an accidental wiggle (Normal only)
 				else {
 					modEncoderInitialTurnDirection[e] = offset;
 				}
