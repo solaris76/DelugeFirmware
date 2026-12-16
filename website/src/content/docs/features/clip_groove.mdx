@@ -1,0 +1,36 @@
+---
+title: Clip Groove
+---
+
+import { Badge } from "@astrojs/starlight/components"
+
+# Clip Groove <Badge text="Community Feature" variant="tip" />
+
+Synth, MIDI, CV, and Kit instrument clips have a **Groove** menu (next to Randomizer) that applies a rhythmic
+feel to sequenced notes without permanently editing them. On Kit clips the settings are clip-wide — one groove
+for the whole kit, including when Affect Entire / Kit FX is active.
+
+## Parameters
+
+- **Template (TMPL)**: chooses a built-in groove pattern (Off, Swing 8, Swing 16, Shuffle, MPC 16, Funk, Hip-Hop, DnB, Latin).
+- **Amount**: how strongly the template's timing offsets are applied (0–50).
+- **Vel Variation (VVAR)**: how strongly the template's velocity accents / ghosts are applied (0–50).
+- **Random (GRND)**: extra random timing jitter on top of the template (0–50).
+
+## How it works
+
+Each template is a 16-step (one bar of 16ths) pattern of timing delays and velocity offsets.
+When a sequenced note plays:
+
+1. Its position picks a step in the template.
+2. **Amount** scales that step's delay (late notes only — on-grid steps stay on time).
+3. **Vel Variation** scales that step's velocity accent onto the written note velocity.
+4. **Random** can add a little timing jitter.
+
+Settings are stored per clip and saved with the song.
+
+## Tips
+
+- Start with **Swing 16** or **MPC 16**, Amount around 20–35, and Vel Variation around 15–25.
+- Groove stacks with song swing and with Randomizer velocity spread — use smaller values if both are engaged.
+- Timing delays shorten sustained notes slightly (note-off stays on the original grid); one-shot drums are unaffected.

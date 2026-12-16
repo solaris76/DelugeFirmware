@@ -52,7 +52,9 @@
 #include "processing/sound/sound_instrument.h"
 #include "storage/storage_manager.h"
 #include "util/firmware_version.h"
+#include "util/misc.h"
 #include "util/try.h"
+#include <algorithm>
 #include <cmath>
 #include <new>
 #include <ranges>
@@ -131,6 +133,8 @@ void InstrumentClip::copyBasicsFrom(Clip const* otherClip) {
 	yScroll = otherInstrumentClip->yScroll;
 	keyboardState = otherInstrumentClip->keyboardState;
 	sequenceDirectionMode = otherInstrumentClip->sequenceDirectionMode;
+
+	groove = otherInstrumentClip->groove;
 
 	affectEntire = otherInstrumentClip->affectEntire;
 
@@ -2367,6 +2371,14 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 	writer.writeAttribute("inKeyScrollOffset", keyboardState.inKey.scrollOffset);
 	writer.writeAttribute("inKeyRowInterval", keyboardState.inKey.rowInterval);
 
+	if (groove.template_ != deluge::groove::Template::OFF || groove.amount != 0 || groove.velVariation != 0
+	    || groove.random != 0) {
+		writer.writeAttribute("grooveTemplate", util::to_underlying(groove.template_));
+		writer.writeAttribute("grooveAmount", groove.amount);
+		writer.writeAttribute("grooveVelVariation", groove.velVariation);
+		writer.writeAttribute("grooveRandom", groove.random);
+	}
+
 	writer.writeOpeningTagEnd();
 
 	Clip::writeMidiCommandsToFile(writer, song);
@@ -2565,6 +2577,28 @@ someError:
 
 		else if (!strcmp(tagName, "inKeyRowInterval")) {
 			keyboardState.inKey.rowInterval = reader.readTagOrAttributeValueInt();
+		}
+
+		else if (!strcmp(tagName, "grooveTemplate")) {
+			int32_t value = reader.readTagOrAttributeValueInt();
+			value = std::clamp(value, int32_t{0},
+			                   static_cast<int32_t>(util::to_underlying(deluge::groove::Template::NUM) - 1));
+			groove.template_ = static_cast<deluge::groove::Template>(value);
+		}
+
+		else if (!strcmp(tagName, "grooveAmount")) {
+			groove.amount = static_cast<uint8_t>(
+			    std::clamp(reader.readTagOrAttributeValueInt(), int32_t{0}, deluge::groove::kGrooveAmountMax));
+		}
+
+		else if (!strcmp(tagName, "grooveVelVariation")) {
+			groove.velVariation = static_cast<uint8_t>(
+			    std::clamp(reader.readTagOrAttributeValueInt(), int32_t{0}, deluge::groove::kGrooveAmountMax));
+		}
+
+		else if (!strcmp(tagName, "grooveRandom")) {
+			groove.random = static_cast<uint8_t>(
+			    std::clamp(reader.readTagOrAttributeValueInt(), int32_t{0}, deluge::groove::kGrooveAmountMax));
 		}
 
 		else if (!strcmp(tagName, "crossScreenEditLevel")) {

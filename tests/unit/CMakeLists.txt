@@ -57,6 +57,8 @@ file(GLOB_RECURSE deluge_SOURCES
         ../../src/deluge/model/song/clip_iterators.cpp
         # For sync tests
         ../../src/deluge/model/sync.cpp
+        # For clip groove tests
+        ../../src/deluge/model/groove/clip_groove.cpp
         # For chord tests
         ../../src/deluge/gui/ui/keyboard/chords.cpp
         # For function tests
@@ -75,6 +77,7 @@ add_executable(UnitTests
         chord_tests.cpp
         time_tests.cpp
         output_type_name_tests.cpp
+        clip_groove_tests.cpp
 )
 add_test(NAME UnitTests
         COMMAND UnitTests)

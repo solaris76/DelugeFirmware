@@ -253,4 +253,8 @@ private:
 	bool ignoredNoteOn{false};
 	int32_t ignoreUntil{0};
 	int32_t ignoredTicks{0};
+
+	/// Groove timing: note waiting to sound after its template delay.
+	int16_t groovePendingNoteIndex{-1};
+	int32_t grooveDelayTicksRemaining{0};
 };

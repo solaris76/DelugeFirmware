@@ -78,6 +78,10 @@
 #include "gui/menu_item/gate/mode.h"
 #include "gui/menu_item/gate/off_time.h"
 #include "gui/menu_item/gate/selection.h"
+#include "gui/menu_item/groove/amount.h"
+#include "gui/menu_item/groove/random.h"
+#include "gui/menu_item/groove/template.h"
+#include "gui/menu_item/groove/vel_variation.h"
 #include "gui/menu_item/horizontal_menu.h"
 #include "gui/menu_item/horizontal_menu_container.h"
 #include "gui/menu_item/horizontal_menu_group.h"
@@ -355,6 +359,16 @@ HorizontalMenu randomizerMenu{STRING_FOR_RANDOMIZER,
                                &glideProbabilityMenu, &glideProbabilityMenuMIDIOrCV,
                                // Reverse
                                &reverseProbabilityMenu}};
+
+// Groove ---------------------------------
+menu_item::groove::GrooveTemplate grooveTemplateMenu{STRING_FOR_GROOVE_TEMPLATE, STRING_FOR_GROOVE_TEMPLATE};
+menu_item::groove::Amount grooveAmountMenu{STRING_FOR_AMOUNT, STRING_FOR_GROOVE_AMOUNT_MENU_TITLE};
+menu_item::groove::VelVariation grooveVelVariationMenu{STRING_FOR_GROOVE_VEL_VARIATION,
+                                                       STRING_FOR_GROOVE_VEL_VARIATION_MENU_TITLE};
+menu_item::groove::Random grooveRandomMenu{STRING_FOR_GROOVE_RANDOM, STRING_FOR_GROOVE_RANDOM_MENU_TITLE};
+
+HorizontalMenu grooveMenu{STRING_FOR_GROOVE,
+                          {&grooveTemplateMenu, &grooveAmountMenu, &grooveVelVariationMenu, &grooveRandomMenu}};
 
 // Arp: Basic
 HorizontalMenu arpBasicMenu{
@@ -1393,6 +1407,7 @@ Submenu soundEditorRootMenu{
         &soundMasterMenu,
         &arpMenu,
         &randomizerMenu,
+        &grooveMenu,
         &audioCompMenu,
         &soundFiltersMenu,
         &soundFXMenu,
@@ -1537,6 +1552,7 @@ menu_item::Submenu soundEditorRootMenuMIDIOrCV{
         &midiProgramMenu,
         &arpMenuMIDIOrCV,
         &randomizerMenu,
+        &grooveMenu,
         &bendMenu,
         &cv2SourceMenu,
         &mpeyToModWheelMenu,
@@ -1552,6 +1568,7 @@ menu_item::Submenu soundEditorRootMenuMidiDrum{
         &kitOutputDeviceSelectionMenu,
         &arpMenuMIDIOrCV,
         &randomizerMenu,
+        &grooveMenu,
     },
 };
 menu_item::Submenu soundEditorRootMenuGateDrum{
@@ -1559,6 +1576,7 @@ menu_item::Submenu soundEditorRootMenuGateDrum{
     {
         &arpMenuMIDIOrCV,
         &randomizerMenu,
+        &grooveMenu,
     },
 };
 
@@ -1688,6 +1706,7 @@ menu_item::Submenu soundEditorRootMenuKitGlobalFX{
         &kitGlobalFXActionsMenu,
         &kitClipMasterMenu,
         &kitArpMenu,
+        &grooveMenu,
         &audioCompMenu,
         &globalFiltersMenu,
         &globalFXMenu,
@@ -1818,7 +1837,7 @@ deluge::vector<HorizontalMenu*> horizontalMenusChainForSound = {
 	&filtersMenuGroup, &eqMenu, &modFXMenu,
 	&reverbMenuGroup, &delayMenu, &soundDistortionMenu,
 	&sidechainMenu, &audioCompMenu, &stutterMenu,
-	&arpMenuGroup, &randomizerMenu
+	&arpMenuGroup, &randomizerMenu, &grooveMenu
 };
 
 deluge::vector<HorizontalMenu*> horizontalMenusChainForKit = {
@@ -1826,7 +1845,7 @@ deluge::vector<HorizontalMenu*> horizontalMenusChainForKit = {
 	&globalFiltersMenuGroup, &globalEQMenu, &globalModFXMenu,
 	&globalReverbMenuGroup, &globalDelayMenu, &globalDistortionMenu,
 	&globalSidechainMenu, &audioCompMenu, &stutterMenu,
-	&arpMenuGroupKit, &randomizerMenu
+	&arpMenuGroupKit, &randomizerMenu, &grooveMenu
 };
 
 deluge::vector<HorizontalMenu*> horizontalMenusChainForSong = {
@@ -1844,7 +1863,7 @@ deluge::vector<HorizontalMenu*> horizontalMenusChainForAudioClip = {
 };
 
 deluge::vector<HorizontalMenu*> horizontalMenusChainForMidiOrCv = {
-	&arpMenuGroupMIDIOrCV, &randomizerMenu
+	&arpMenuGroupMIDIOrCV, &randomizerMenu, &grooveMenu
 };
 
 filter::FilterContainer lpfContainer{{&lpfFreqMenu, &lpfResMenu}, &lpfMorphMenu};

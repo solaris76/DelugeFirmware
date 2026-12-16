@@ -28,6 +28,7 @@
 #include "model/consequence/consequence_note_existence.h"
 #include "model/drum/drum_name.h"
 #include "model/drum/gate_drum.h"
+#include "model/groove/clip_groove.h"
 #include "model/instrument/kit.h"
 #include "model/note/copied_note_row.h"
 #include "model/note/note.h"
@@ -92,6 +93,8 @@ Error NoteRow::beenCloned(ModelStackWithNoteRow* modelStack, bool shouldFlattenR
 
 	firstOldDrumName = nullptr;
 	ignoreNoteOnsBefore_ = 0;
+	groovePendingNoteIndex = -1;
+	grooveDelayTicksRemaining = 0;
 	// sequenced = false;
 
 	int32_t effectiveLength = modelStack->getLoopLength();
@@ -2026,6 +2029,25 @@ int32_t NoteRow::processCurrentPos(ModelStackWithNoteRow* modelStack, int32_t ti
 	int32_t effectiveLength = modelStack->getLoopLength();
 	bool playingReversedNow = modelStack->isCurrentlyPlayingReversed();
 	bool didPingpong = false;
+
+	// Finish a groove-delayed note-on before other processing.
+	if (groovePendingNoteIndex >= 0) {
+		grooveDelayTicksRemaining -= ticksSinceLast;
+		if (grooveDelayTicksRemaining <= 0) {
+			if (groovePendingNoteIndex < notes.getNumElements()) {
+				Note* delayedNote = notes.getElement(groovePendingNoteIndex);
+				if (delayedNote != nullptr && AudioEngine::allowedToStartVoice()) {
+					playNote(true, modelStack, delayedNote, 0, 0, false, pendingNoteOnList);
+				}
+			}
+			groovePendingNoteIndex = -1;
+			grooveDelayTicksRemaining = 0;
+		}
+		else {
+			return grooveDelayTicksRemaining;
+		}
+	}
+
 	if (ignoredNoteOn) {
 		maybeStartLateNote(modelStack, modelStack->getLivePos());
 		// if we ignored a note on and are now actioning it we know that there's nothing left to do
@@ -2368,7 +2390,20 @@ gotValidNoteIndex:
 				// If we've arrived at a Note right now...
 				if (newTicksTil <= 0) {
 					if (effectiveForwardPos >= ignoreNoteOnsBefore_) {
-						if (AudioEngine::allowedToStartVoice()) {
+						int32_t grooveDelay = 0;
+						if (!playingReversedNow) {
+							int32_t sixteenthTicks =
+							    deluge::groove::getSixteenthTicks(modelStack->song->insideWorldTickMagnitude);
+							grooveDelay =
+							    deluge::groove::calculateDelayTicks(clip->groove, nextNote->pos, sixteenthTicks);
+						}
+						if (grooveDelay > 0) {
+							groovePendingNoteIndex = static_cast<int16_t>(nextNoteI);
+							grooveDelayTicksRemaining = grooveDelay;
+							ignoredNoteOn = false;
+							newTicksTil = grooveDelay;
+						}
+						else if (AudioEngine::allowedToStartVoice()) {
 							playNote(true, modelStack, nextNote, 0, 0, justStoppedConstantNote, pendingNoteOnList);
 							ignoredNoteOn = false;
 						}
@@ -2380,14 +2415,16 @@ gotValidNoteIndex:
 					// If playing reversed and not allowing note tails (i.e. doing one-shot drums), we're
 					// already at the left-most edge of the note, so immediately stop it again
 					// - and we'll then come back near here and look at the *next* Note further to the left, too
-					if (playingReversedNow && !allowingNoteTailsNow) {
+					if (playingReversedNow && !allowingNoteTailsNow && groovePendingNoteIndex < 0) {
 						alreadySearchedBackwards = true;
 						thisNote = nextNote;
 						goto stopNote;
 					}
 
-					newTicksTil =
-					    nextNote->length; // Want this even if we're "skipping" playing the note (why exactly?)
+					if (groovePendingNoteIndex < 0) {
+						newTicksTil =
+						    nextNote->length; // Want this even if we're "skipping" playing the note (why exactly?)
+					}
 				}
 
 				ticksTilNextNoteEvent = newTicksTil;
@@ -2517,6 +2554,13 @@ void NoteRow::playNote(bool on, ModelStackWithNoteRow* modelStack, Note* thisNot
 	InstrumentClip* clip = (InstrumentClip*)modelStack->getTimelineCounter();
 	Output* output = clip->output;
 
+	uint8_t grooveVelocity = thisNote != nullptr ? thisNote->getVelocity() : 64;
+	if (on && thisNote != nullptr) {
+		int32_t sixteenthTicks = deluge::groove::getSixteenthTicks(modelStack->song->insideWorldTickMagnitude);
+		grooveVelocity =
+		    deluge::groove::applyVelocity(clip->groove, thisNote->pos, sixteenthTicks, thisNote->getVelocity());
+	}
+
 	if (output->type != OutputType::KIT) {
 		// If it's a note-on, we'll send it "soon", after all note-offs
 
@@ -2552,7 +2596,7 @@ doSentNoteForMelodicInstrument:
 storePendingNoteOn:
 					pendingNoteOnList->pendingNoteOns[pendingNoteOnList->count].noteRow = this;
 					pendingNoteOnList->pendingNoteOns[pendingNoteOnList->count].noteRowId = modelStack->noteRowId;
-					pendingNoteOnList->pendingNoteOns[pendingNoteOnList->count].velocity = thisNote->getVelocity();
+					pendingNoteOnList->pendingNoteOns[pendingNoteOnList->count].velocity = grooveVelocity;
 					pendingNoteOnList->pendingNoteOns[pendingNoteOnList->count].probability =
 					    thisNote->getProbability();
 					pendingNoteOnList->pendingNoteOns[pendingNoteOnList->count].iterance = thisNote->getIterance();
@@ -2573,7 +2617,7 @@ storePendingNoteOn:
 					    &modelStack->getTimelineCounter()->paramManager);
 					((MelodicInstrument*)output)
 					    ->sendNote(modelStackWithThreeMainThings, true, getNoteCode(), mpeValues, MIDI_CHANNEL_NONE,
-					               thisNote->velocity, thisNote->length, ticksLate, samplesLate);
+					               grooveVelocity, thisNote->length, ticksLate, samplesLate);
 				}
 			}
 		}
@@ -2618,7 +2662,7 @@ storePendingNoteOn:
 
 					ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 					    modelStack->addOtherTwoThings(drum->toModControllable(), &paramManager);
-					drum->kit->noteOnPreKitArp(modelStackWithThreeMainThings, drum, thisNote->velocity, mpeValues,
+					drum->kit->noteOnPreKitArp(modelStackWithThreeMainThings, drum, grooveVelocity, mpeValues,
 					                           MIDI_CHANNEL_NONE, thisNote->length, ticksLate, samplesLate);
 				}
 			}

@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/keyboard/state_data.h"
 #include "gui/views/instrument_clip_view.h"
+#include "model/groove/clip_groove.h"
 #include "model/note/note_row_vector.h"
 #include "modulation/arpeggiator.h"
 
@@ -99,6 +100,9 @@ public:
 	void copyBasicsFrom(Clip const* otherClip) override;
 
 	ArpeggiatorSettings arpSettings;
+
+	/// Per-clip groove feel (timing + velocity accents from a built-in template).
+	deluge::groove::Settings groove{};
 
 	ParamManagerForTimeline backedUpParamManagerMIDI;
 
