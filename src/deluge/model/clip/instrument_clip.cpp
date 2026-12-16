@@ -146,6 +146,7 @@ void InstrumentClip::copyBasicsFrom(Clip const* otherClip) {
 	affectEntire = otherInstrumentClip->affectEntire;
 	grooveAmounts = otherInstrumentClip->grooveAmounts;
 	grooveTemplate = otherInstrumentClip->grooveTemplate;
+	grooveLane = otherInstrumentClip->grooveLane;
 
 	memcpy(backedUpInstrumentSlot, otherInstrumentClip->backedUpInstrumentSlot, sizeof(backedUpInstrumentSlot));
 	memcpy(backedUpInstrumentSubSlot, otherInstrumentClip->backedUpInstrumentSubSlot,
@@ -2538,22 +2539,24 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 	writer.writeAttribute("drumsZoomLevel", keyboardState.drums.zoom_level);
 	writer.writeAttribute("inKeyScrollOffset", keyboardState.inKey.scrollOffset);
 	writer.writeAttribute("inKeyRowInterval", keyboardState.inKey.rowInterval);
-	if (output->type == OutputType::KIT) {
-		if (!groove::isBuiltIn(grooveTemplate)) {
-			writer.writeAttribute("grooveFile", groove::grooveLibrary.name(grooveTemplate).data());
-		}
-		else if (grooveTemplate != groove::TemplateId::BrokenPocket) {
-			writer.writeAttribute("grooveTemplate", static_cast<int32_t>(grooveTemplate));
-		}
-		if (grooveAmounts.timing != 0) {
-			writer.writeAttribute("grooveTiming", grooveAmounts.timing);
-		}
-		if (grooveAmounts.velocity != 0) {
-			writer.writeAttribute("grooveVelocity", grooveAmounts.velocity);
-		}
-		if (grooveAmounts.ghosts != 0) {
-			writer.writeAttribute("grooveGhosts", grooveAmounts.ghosts);
-		}
+	// Groove applies to kits, synths, MIDI and CV clips alike.
+	if (!groove::isBuiltIn(grooveTemplate)) {
+		writer.writeAttribute("grooveFile", groove::grooveLibrary.name(grooveTemplate).data());
+	}
+	else if (grooveTemplate != groove::TemplateId::BrokenPocket) {
+		writer.writeAttribute("grooveTemplate", static_cast<int32_t>(grooveTemplate));
+	}
+	if (grooveAmounts.timing != 0) {
+		writer.writeAttribute("grooveTiming", grooveAmounts.timing);
+	}
+	if (grooveAmounts.velocity != 0) {
+		writer.writeAttribute("grooveVelocity", grooveAmounts.velocity);
+	}
+	if (grooveAmounts.ghosts != 0) {
+		writer.writeAttribute("grooveGhosts", grooveAmounts.ghosts);
+	}
+	if (grooveLane != groove::Lane::Auto) {
+		writer.writeAttribute("grooveLane", static_cast<int32_t>(grooveLane));
 	}
 
 	writer.writeOpeningTagEnd();
@@ -2658,6 +2661,7 @@ someError:
 	instrumentWasLoadedByReferenceFromClip = nullptr;
 	grooveAmounts = {};
 	grooveTemplate = groove::TemplateId::BrokenPocket;
+	grooveLane = groove::Lane::Auto;
 
 	char const* tagName;
 
@@ -2831,6 +2835,12 @@ someError:
 			if (auto value = groove::parseTemplate(reader.readTagOrAttributeValueInt())) {
 				grooveTemplate = *value;
 			}
+		}
+
+		else if (!strcmp(tagName, "grooveLane")) {
+			auto lane = reader.readTagOrAttributeValueInt();
+			grooveLane =
+			    lane > 0 && lane < groove::kLaneOptionCount ? static_cast<groove::Lane>(lane) : groove::Lane::Auto;
 		}
 
 		else if (!strcmp(tagName, "grooveFile")) {

@@ -1,4 +1,4 @@
-# Kit Groove Overlay
+# Groove Overlay
 
 The groove changes playback, not the notes stored on the grid.
 
@@ -29,6 +29,13 @@ Try setting the kit timing first, setting your kick row's Amount to 0, and
 bringing up Ghosts just on the snare. Amount, Velocity and Ghosts default to 0.
 Settings are saved in the song and carried when clips are duplicated.
 
+### Synth, MIDI and CV clips
+
+These clips have the same **Select > Groove** menu, but it always sets the
+groove for the whole clip: their rows are pitches, not drums. **Lane** picks
+which drum's feel every note borrows (Auto means All, the blend). The clip
+has no **Ghosts** control, because ghost notes would sound on every pitch row.
+
 ## Grooves from drum MIDI
 
 `scripts/groove/midi_to_groove.py` turns drum MIDI (General MIDI notes, any meter that
@@ -49,7 +56,9 @@ grooves (`feel="triplet"`) only partly fit the 16th grid.
 
 ## Current playback scope
 
-Groove applies to placed notes on forward-playing, non-drone kit rows.
+Groove applies to placed notes on forward-playing, non-drone rows of kit,
+synth, MIDI and CV clips. Step Seq and Pulse Seq clips make their own notes,
+so they don't get the groove.
 Reverse/ping-pong, live note recording, and rows owned by the Kit Seq pattern
 generator use their normal playback. A row must already have notes and be
 unmuted to play ghosts. Tails from triggered notes are still scheduled;

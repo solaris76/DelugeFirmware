@@ -149,8 +149,11 @@ public:
 	deluge::model::clip::sequencer::groove::RowOverride grooveOverride{};
 	std::optional<deluge::model::clip::sequencer::groove::TemplateId> grooveTemplateOverride;
 	deluge::model::clip::sequencer::groove::Lane grooveLane = deluge::model::clip::sequencer::groove::Lane::Auto;
-	// The lane this row follows: grooveLane, or for Auto its MIDI note or name.
-	deluge::model::clip::sequencer::groove::Lane effectiveGrooveLane() const;
+	// The lane this row follows. Kit rows: grooveLane, or for Auto their MIDI note or name.
+	// Melodic rows: the clip's lane, the blend for Auto.
+	deluge::model::clip::sequencer::groove::Lane effectiveGrooveLane(InstrumentClip const* clip) const;
+	// The groove amounts in effect for this row: kit rows may override the clip's.
+	deluge::model::clip::sequencer::groove::Amounts grooveSettings(InstrumentClip const* clip) const;
 	// values for whole row
 	uint8_t probabilityValue;
 	Iterance iteranceValue;

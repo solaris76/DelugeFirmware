@@ -18,12 +18,37 @@ int32_t templateIndex(groove::TemplateId id) {
 	return std::clamp<int32_t>(static_cast<int32_t>(id), 0, groove::grooveLibrary.size() - 1);
 }
 
-InstrumentClip* currentKitClip() {
+// Kits, synths, MIDI and CV clips can groove. Step and pulse sequencer clips make their own
+// notes, so the groove doesn't reach them, but the settings stay with the clip.
+InstrumentClip* currentGrooveClip() {
 	auto* clip = getCurrentInstrumentClip();
-	return clip && clip->output && clip->output->type == OutputType::KIT ? clip : nullptr;
+	if (!clip || !clip->output) {
+		return nullptr;
+	}
+	switch (clip->output->type) {
+	case OutputType::KIT:
+	case OutputType::SYNTH:
+	case OutputType::MIDI_OUT:
+	case OutputType::CV:
+		return clip;
+	default:
+		return nullptr;
+	}
+}
+
+bool isKit(InstrumentClip const* clip) {
+	return clip->output->type == OutputType::KIT;
+}
+
+// Melodic clips have one groove for the whole clip: their rows are pitches, not drums.
+bool editingWholeClip(InstrumentClip const* clip) {
+	return !isKit(clip) || soundEditor.editingKitAffectEntire();
 }
 
 NoteRow* selectedRow(InstrumentClip* clip) {
+	if (!isKit(clip)) {
+		return nullptr;
+	}
 	auto* kit = static_cast<Kit*>(clip->output);
 	if (!kit->selectedDrum) {
 		return nullptr;
@@ -33,8 +58,8 @@ NoteRow* selectedRow(InstrumentClip* clip) {
 }
 
 bool hasTarget() {
-	auto* clip = currentKitClip();
-	return clip && (soundEditor.editingKitAffectEntire() || selectedRow(clip));
+	auto* clip = currentGrooveClip();
+	return clip && (editingWholeClip(clip) || selectedRow(clip));
 }
 } // namespace
 
@@ -49,7 +74,8 @@ bool Template::isRelevant(ModControllableAudio*, int32_t) const {
 deluge::vector<std::string_view> Template::getOptions(OptType optType) {
 	bool shortened = optType == OptType::SHORT;
 	deluge::vector<std::string_view> options;
-	if (!soundEditor.editingKitAffectEntire()) {
+	auto* clip = currentGrooveClip();
+	if (clip && !editingWholeClip(clip)) {
 		options.push_back(l10n::getView(shortened ? STRING_FOR_GROOVE_INHERIT_SHORT : STRING_FOR_GROOVE_INHERIT));
 	}
 	options.push_back(l10n::getView(shortened ? STRING_FOR_GROOVE_BROKEN_SHORT : STRING_FOR_GROOVE_BROKEN));
@@ -68,8 +94,8 @@ void Template::getColumnLabel(StringBuf& label) {
 }
 
 void Template::readCurrentValue() {
-	if (auto* clip = currentKitClip()) {
-		if (soundEditor.editingKitAffectEntire()) {
+	if (auto* clip = currentGrooveClip()) {
+		if (editingWholeClip(clip)) {
 			setValue(templateIndex(clip->grooveTemplate));
 			return;
 		}
@@ -82,8 +108,8 @@ void Template::readCurrentValue() {
 }
 
 void Template::writeCurrentValue() {
-	if (auto* clip = currentKitClip()) {
-		if (soundEditor.editingKitAffectEntire()) {
+	if (auto* clip = currentGrooveClip()) {
+		if (editingWholeClip(clip)) {
 			clip->grooveTemplate = static_cast<groove::TemplateId>(getValue());
 		}
 		else if (auto* row = selectedRow(clip)) {
@@ -98,8 +124,9 @@ void Template::writeCurrentValue() {
 }
 
 bool Lane::isRelevant(ModControllableAudio*, int32_t) const {
-	auto* clip = currentKitClip();
-	return clip && !soundEditor.editingKitAffectEntire() && selectedRow(clip);
+	auto* clip = currentGrooveClip();
+	// A kit row picks its drum; a melodic clip picks whose feel to borrow. Not for a whole kit.
+	return clip && (!isKit(clip) || (!soundEditor.editingKitAffectEntire() && selectedRow(clip)));
 }
 
 deluge::vector<std::string_view> Lane::getOptions(OptType) {
@@ -112,22 +139,39 @@ void Lane::getColumnLabel(StringBuf& label) {
 }
 
 void Lane::readCurrentValue() {
-	auto* clip = currentKitClip();
+	auto* clip = currentGrooveClip();
+	if (clip && !isKit(clip)) {
+		setValue(static_cast<int32_t>(clip->grooveLane));
+		return;
+	}
 	auto* row = clip ? selectedRow(clip) : nullptr;
 	setValue(row ? static_cast<int32_t>(row->grooveLane) : 0);
 }
 
 void Lane::writeCurrentValue() {
-	if (auto* clip = currentKitClip()) {
-		if (auto* row = selectedRow(clip)) {
-			row->grooveLane =
-			    static_cast<groove::Lane>(std::clamp<int32_t>(getValue(), 0, groove::kLaneOptionCount - 1));
-			clip->expectEvent();
-		}
+	auto* clip = currentGrooveClip();
+	if (!clip) {
+		return;
 	}
+	auto lane = static_cast<groove::Lane>(std::clamp<int32_t>(getValue(), 0, groove::kLaneOptionCount - 1));
+	if (!isKit(clip)) {
+		clip->grooveLane = lane;
+	}
+	else if (auto* row = selectedRow(clip)) {
+		row->grooveLane = lane;
+	}
+	else {
+		return;
+	}
+	clip->expectEvent();
 }
 
 bool Amount::isRelevant(ModControllableAudio*, int32_t) const {
+	auto* clip = currentGrooveClip();
+	// Ghost notes on every pitch row of a melodic clip would be stray chords: drums only.
+	if (clip && !isKit(clip) && kitField_ == &groove::Amounts::ghosts) {
+		return false;
+	}
 	return hasTarget();
 }
 
@@ -136,12 +180,13 @@ void Amount::getColumnLabel(StringBuf& label) {
 }
 
 int32_t Amount::getMinValue() const {
-	return soundEditor.editingKitAffectEntire() ? 0 : kInherit;
+	auto* clip = currentGrooveClip();
+	return !clip || editingWholeClip(clip) ? 0 : kInherit;
 }
 
 void Amount::readCurrentValue() {
-	if (auto* clip = currentKitClip()) {
-		if (soundEditor.editingKitAffectEntire()) {
+	if (auto* clip = currentGrooveClip()) {
+		if (editingWholeClip(clip)) {
 			setValue(groove::amount(clip->grooveAmounts.*kitField_));
 			return;
 		}
@@ -155,8 +200,8 @@ void Amount::readCurrentValue() {
 }
 
 void Amount::writeCurrentValue() {
-	if (auto* clip = currentKitClip()) {
-		if (soundEditor.editingKitAffectEntire()) {
+	if (auto* clip = currentGrooveClip()) {
+		if (editingWholeClip(clip)) {
 			clip->grooveAmounts.*kitField_ = static_cast<uint8_t>(getValue());
 		}
 		else if (auto* row = selectedRow(clip)) {

@@ -160,6 +160,8 @@ public:
 	deluge::model::clip::sequencer::groove::Amounts grooveAmounts{};
 	deluge::model::clip::sequencer::groove::TemplateId grooveTemplate{
 	    deluge::model::clip::sequencer::groove::TemplateId::BrokenPocket};
+	// Melodic clips only: which drum's feel to borrow. Kit rows choose their own.
+	deluge::model::clip::sequencer::groove::Lane grooveLane{deluge::model::clip::sequencer::groove::Lane::Auto};
 
 	bool affectEntire;
 

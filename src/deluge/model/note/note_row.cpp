@@ -2042,9 +2042,28 @@ SequenceDirection NoteRow::getEffectiveSequenceDirectionMode(ModelStackWithNoteR
 	}
 }
 
+namespace {
+// Clips whose rows can be grooved: kits per drum, synths, MIDI and CV per clip.
+bool outputCanGroove(OutputType type) {
+	return type == OutputType::KIT || type == OutputType::SYNTH || type == OutputType::MIDI_OUT
+	       || type == OutputType::CV;
+}
+} // namespace
+
+groove::Amounts NoteRow::grooveSettings(InstrumentClip const* clip) const {
+	if (clip->output->type == OutputType::KIT) {
+		return groove::resolve(clip->grooveAmounts, grooveOverride);
+	}
+	// Ghost notes would land on every pitch row of a melodic clip: drums only.
+	auto settings = clip->grooveAmounts;
+	settings.ghosts = 0;
+	return settings;
+}
+
 bool NoteRow::canPlayGroove(ModelStackWithNoteRow* modelStack) {
 	auto* clip = static_cast<InstrumentClip*>(modelStack->getTimelineCounter());
-	if (clip->output->type != OutputType::KIT || !drum || notes.getNumElements() == 0
+	bool isKit = clip->output->type == OutputType::KIT;
+	if (!outputCanGroove(clip->output->type) || (isKit && !drum) || notes.getNumElements() == 0
 	    || playbackHandler.recording == RecordingMode::NORMAL
 	    || getEffectiveSequenceDirectionMode(modelStack) != SequenceDirection::FORWARD) {
 		return false;
@@ -2054,12 +2073,13 @@ bool NoteRow::canPlayGroove(ModelStackWithNoteRow* modelStack) {
 	       && !(notes.getNumElements() == 1 && notes.getLast()->isDrone(loopLength));
 }
 
-groove::Lane NoteRow::effectiveGrooveLane() const {
+groove::Lane NoteRow::effectiveGrooveLane(InstrumentClip const* clip) const {
+	if (!drum) {
+		// A melodic clip borrows one drum's feel for all its pitches, or the blend.
+		return clip->grooveLane == groove::Lane::Auto ? groove::Lane::All : clip->grooveLane;
+	}
 	if (grooveLane != groove::Lane::Auto) {
 		return grooveLane;
-	}
-	if (!drum) {
-		return groove::Lane::All;
 	}
 	// External drums are mapped to General MIDI notes; anything else goes by its name.
 	if (drum->type == DrumType::MIDI) {
@@ -2071,9 +2091,9 @@ groove::Lane NoteRow::effectiveGrooveLane() const {
 int32_t NoteRow::processGroove(ModelStackWithNoteRow* modelStack, int32_t currentPos, int32_t loopLength,
                                int32_t ticksSinceLast, PendingNoteOnList* pendingNoteOnList) {
 	auto* clip = static_cast<InstrumentClip*>(modelStack->getTimelineCounter());
-	auto settings = groove::resolve(clip->grooveAmounts, grooveOverride);
-	auto const& pattern =
-	    groove::grooveLibrary.get(grooveTemplateOverride.value_or(clip->grooveTemplate)).lane(effectiveGrooveLane());
+	auto settings = grooveSettings(clip);
+	auto const& pattern = groove::grooveLibrary.get(grooveTemplateOverride.value_or(clip->grooveTemplate))
+	                          .lane(effectiveGrooveLane(clip));
 	auto stepTicks = std::max<int32_t>(1, modelStack->song->getSixteenthNoteLength());
 	int32_t count = notes.getNumElements();
 	auto hitAt = [&](int32_t index) {
@@ -2291,8 +2311,8 @@ int32_t NoteRow::processCurrentPos(ModelStackWithNoteRow* modelStack, int32_t ti
 		ignoreNoteOnsBefore_ = 0;
 	}
 
-	if (clip->output->type == OutputType::KIT) {
-		auto settings = groove::resolve(clip->grooveAmounts, grooveOverride);
+	if (outputCanGroove(clip->output->type)) {
+		auto settings = grooveSettings(clip);
 		if ((settings.timing || settings.velocity || settings.ghosts || grooveOffTick_ >= 0) && !muted
 		    && !playingReversedNow && !isAuditioning(modelStack) && effectiveCurrentPos >= 0
 		    && effectiveCurrentPos < effectiveLength && canPlayGroove(modelStack)) {
@@ -3297,8 +3317,8 @@ void NoteRow::toggleMute(ModelStackWithNoteRow* modelStack, bool clipIsActiveAnd
 
 void NoteRow::maybeStartLateNote(ModelStackWithNoteRow* modelStack, int32_t effectiveActualCurrentPos) {
 	auto* clip = static_cast<InstrumentClip*>(modelStack->getTimelineCounter());
-	if (clip->output->type == OutputType::KIT) {
-		auto settings = groove::resolve(clip->grooveAmounts, grooveOverride);
+	if (outputCanGroove(clip->output->type)) {
+		auto settings = grooveSettings(clip);
 		if ((settings.timing || settings.velocity || settings.ghosts) && canPlayGroove(modelStack)) {
 			// The onset belongs to the groove scheduler, not to the authored grid.
 			clip->expectEvent();
