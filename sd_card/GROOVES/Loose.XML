@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<groove version="1" name="Loose" steps="16" meter="4/4" bpm="101" boost="3.00,1.00" cycles="12">
+	<lane name="kick" notes="36" level="80" hits="25">
+		<step index="0" chance="58" timing="0" spread="3" velocity="103"/>
+		<step index="8" chance="67" timing="0" spread="3" velocity="98"/>
+		<step index="10" chance="17" timing="0" spread="0" velocity="95"/>
+		<step index="14" chance="17" timing="6" spread="6" velocity="100"/>
+	</lane>
+	<lane name="snare" notes="38" level="44" hits="57">
+		<step index="1" chance="33" timing="-6" spread="3" velocity="73" ghost="1"/>
+		<step index="2" chance="42" timing="-6" spread="6" velocity="92"/>
+		<step index="4" chance="33" timing="3" spread="3" velocity="202"/>
+		<step index="5" chance="17" timing="6" spread="6" velocity="54" ghost="1"/>
+		<step index="6" chance="67" timing="-3" spread="6" velocity="71"/>
+		<step index="7" chance="50" timing="0" spread="3" velocity="82"/>
+		<step index="9" chance="58" timing="-3" spread="6" velocity="71" ghost="1"/>
+		<step index="10" chance="17" timing="-3" spread="6" velocity="81"/>
+		<step index="12" chance="42" timing="3" spread="3" velocity="184"/>
+		<step index="13" chance="17" timing="0" spread="3" velocity="55" ghost="1"/>
+		<step index="14" chance="42" timing="-6" spread="3" velocity="74" ghost="1"/>
+		<step index="15" chance="25" timing="-3" spread="0" velocity="109"/>
+	</lane>
+	<lane name="hat" notes="44" level="100" hits="48">
+		<step index="0" chance="100" timing="-6" spread="3" velocity="103"/>
+		<step index="4" chance="100" timing="-9" spread="3" velocity="95"/>
+		<step index="8" chance="100" timing="-6" spread="3" velocity="100"/>
+		<step index="12" chance="100" timing="-6" spread="6" velocity="103"/>
+	</lane>
+	<lane name="ride" notes="51" level="87" hits="83">
+		<step index="0" chance="83" timing="3" spread="3" velocity="102"/>
+		<step index="2" chance="83" timing="0" spread="3" velocity="95"/>
+		<step index="4" chance="92" timing="0" spread="6" velocity="104"/>
+		<step index="6" chance="83" timing="-3" spread="3" velocity="94"/>
+		<step index="8" chance="92" timing="0" spread="3" velocity="100"/>
+		<step index="10" chance="83" timing="0" spread="3" velocity="96"/>
+		<step index="12" chance="92" timing="3" spread="3" velocity="110"/>
+		<step index="14" chance="83" timing="0" spread="3" velocity="98"/>
+	</lane>
+	<lane name="tom" notes="43,48,50" level="110" hits="4">
+	</lane>
+	<lane name="other" notes="55" level="113" hits="1">
+	</lane>
+</groove>

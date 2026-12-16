@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<groove version="1" name="Drift" steps="16" meter="4/4" bpm="101" boost="3.00,1.00" cycles="12">
+	<lane name="kick" notes="36" level="102" hits="19">
+		<step index="0" chance="33" timing="0" spread="3" velocity="105"/>
+		<step index="2" chance="33" timing="3" spread="3" velocity="100"/>
+		<step index="8" chance="33" timing="6" spread="0" velocity="101"/>
+		<step index="10" chance="33" timing="0" spread="6" velocity="99"/>
+	</lane>
+	<lane name="snare" notes="38" level="54" hits="52">
+		<step index="0" chance="25" timing="0" spread="3" velocity="65" ghost="1"/>
+		<step index="2" chance="33" timing="0" spread="3" velocity="72" ghost="1"/>
+		<step index="4" chance="58" timing="3" spread="3" velocity="164"/>
+		<step index="6" chance="58" timing="0" spread="9" velocity="63" ghost="1"/>
+		<step index="7" chance="33" timing="3" spread="3" velocity="65" ghost="1"/>
+		<step index="8" chance="25" timing="-3" spread="6" velocity="62" ghost="1"/>
+		<step index="9" chance="42" timing="3" spread="3" velocity="81"/>
+		<step index="10" chance="25" timing="3" spread="3" velocity="67" ghost="1"/>
+		<step index="12" chance="42" timing="3" spread="6" velocity="216"/>
+		<step index="14" chance="58" timing="-3" spread="3" velocity="81"/>
+		<step index="15" chance="25" timing="0" spread="3" velocity="124"/>
+	</lane>
+	<lane name="hat" notes="44" level="106" hits="47">
+		<step index="0" chance="92" timing="-3" spread="3" velocity="100"/>
+		<step index="4" chance="100" timing="-3" spread="6" velocity="96"/>
+		<step index="8" chance="100" timing="-3" spread="6" velocity="101"/>
+		<step index="12" chance="100" timing="0" spread="3" velocity="103"/>
+	</lane>
+	<lane name="ride" notes="51" level="99" hits="44">
+		<step index="0" chance="92" timing="0" spread="3" velocity="99"/>
+		<step index="4" chance="100" timing="0" spread="6" velocity="102"/>
+		<step index="8" chance="92" timing="3" spread="6" velocity="98"/>
+		<step index="12" chance="83" timing="3" spread="3" velocity="101"/>
+	</lane>
+	<lane name="tom" notes="43,48,50" level="121" hits="5">
+	</lane>
+	<lane name="other" notes="49,57" level="127" hits="2">
+	</lane>
+</groove>

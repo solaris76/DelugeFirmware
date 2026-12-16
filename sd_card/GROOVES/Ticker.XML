@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<groove version="1" name="Ticker" steps="5" meter="5/16" bpm="94" boost="3.00,1.88" cycles="12">
+	<lane name="kick" notes="36" level="98" hits="23">
+		<step index="0" chance="33" timing="-9" spread="12" velocity="115"/>
+		<step index="1" chance="25" timing="-9" spread="12" velocity="64"/>
+		<step index="2" chance="42" timing="21" spread="30" velocity="124"/>
+		<step index="3" chance="25" timing="-21" spread="6" velocity="89"/>
+		<step index="4" chance="58" timing="3" spread="15" velocity="100"/>
+	</lane>
+	<lane name="snare" notes="38" level="82" hits="39">
+		<step index="0" chance="75" timing="-6" spread="63" velocity="117"/>
+		<step index="1" chance="67" timing="12" spread="39" velocity="40"/>
+		<step index="2" chance="33" timing="33" spread="63" velocity="102"/>
+		<step index="3" chance="75" timing="6" spread="36" velocity="113"/>
+		<step index="4" chance="25" timing="15" spread="18" velocity="171"/>
+	</lane>
+	<lane name="hat" notes="42" level="107" hits="23">
+		<step index="0" chance="42" timing="0" spread="12" velocity="134"/>
+		<step index="1" chance="17" timing="3" spread="9" velocity="134"/>
+		<step index="2" chance="58" timing="6" spread="9" velocity="134"/>
+		<step index="4" chance="67" timing="0" spread="15" velocity="49"/>
+	</lane>
+	<lane name="tom" notes="41,43,50" level="125" hits="10">
+		<step index="2" chance="17" timing="-49" spread="21" velocity="87"/>
+		<step index="4" chance="25" timing="-9" spread="21" velocity="104"/>
+	</lane>
+	<lane name="other" notes="49" level="127" hits="2">
+		<step index="0" chance="17" timing="-9" spread="15" velocity="100"/>
+	</lane>
+</groove>

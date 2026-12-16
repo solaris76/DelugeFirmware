@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<groove version="1" name="Float" steps="16" meter="4/4" bpm="101" boost="3.00,1.00" cycles="16">
+	<lane name="kick" notes="36" level="111" hits="21">
+		<step index="0" chance="75" timing="0" spread="6" velocity="101"/>
+		<step index="12" chance="44" timing="-3" spread="6" velocity="98"/>
+	</lane>
+	<lane name="snare" notes="38" level="57" hits="50">
+		<step index="2" chance="56" timing="-6" spread="6" velocity="39" ghost="1"/>
+		<step index="8" chance="100" timing="0" spread="6" velocity="202"/>
+		<step index="10" chance="25" timing="3" spread="3" velocity="36" ghost="1"/>
+		<step index="12" chance="25" timing="-3" spread="3" velocity="38" ghost="1"/>
+		<step index="14" chance="100" timing="-3" spread="6" velocity="69"/>
+	</lane>
+	<lane name="hat" notes="42,44" level="75" hits="128">
+		<step index="0" chance="100" timing="0" spread="6" velocity="90"/>
+		<step index="2" chance="94" timing="0" spread="6" velocity="89"/>
+		<step index="4" chance="100" timing="0" spread="6" velocity="91"/>
+		<step index="6" chance="100" timing="-3" spread="6" velocity="82"/>
+		<step index="8" chance="100" timing="3" spread="6" velocity="160"/>
+		<step index="10" chance="100" timing="-3" spread="9" velocity="81"/>
+		<step index="12" chance="100" timing="-3" spread="6" velocity="107"/>
+		<step index="14" chance="94" timing="0" spread="6" velocity="99"/>
+	</lane>
+	<lane name="other" notes="54" level="127" hits="2">
+	</lane>
+</groove>

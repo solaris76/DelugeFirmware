@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<groove version="1" name="Stagger" steps="16" meter="4/4" bpm="101" cycles="16">
+	<lane name="kick" notes="36" level="89" hits="26">
+		<step index="0" chance="50" timing="0" spread="1" velocity="110"/>
+		<step index="12" chance="50" timing="0" spread="1" velocity="108"/>
+		<step index="15" chance="50" timing="-35" spread="2" velocity="81"/>
+	</lane>
+	<lane name="snare" notes="38" level="69" hits="31">
+		<step index="8" chance="100" timing="-1" spread="1" velocity="162"/>
+		<step index="9" chance="12" timing="31" spread="4" velocity="47" ghost="1"/>
+		<step index="11" chance="12" timing="-34" spread="0" velocity="35" ghost="1"/>
+		<step index="13" chance="50" timing="33" spread="2" velocity="28" ghost="1"/>
+	</lane>
+	<lane name="hat" notes="42,44" level="82" hits="47">
+		<step index="0" chance="94" timing="-1" spread="1" velocity="98"/>
+		<step index="4" chance="94" timing="1" spread="1" velocity="88"/>
+		<step index="12" chance="94" timing="0" spread="1" velocity="110"/>
+	</lane>
+	<lane name="other" notes="54" level="108" hits="18">
+		<step index="8" chance="94" timing="-1" spread="1" velocity="104"/>
+	</lane>
+</groove>

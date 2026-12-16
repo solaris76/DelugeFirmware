@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<groove version="1" name="Flicker" steps="5" meter="5/16" bpm="94" boost="3.00,2.14" cycles="12">
+	<lane name="kick" notes="36" level="91" hits="32">
+		<step index="0" chance="75" timing="-12" spread="9" velocity="113"/>
+		<step index="1" chance="42" timing="6" spread="18" velocity="102"/>
+		<step index="2" chance="58" timing="0" spread="21" velocity="83"/>
+		<step index="3" chance="42" timing="-3" spread="21" velocity="106"/>
+		<step index="4" chance="50" timing="0" spread="21" velocity="94"/>
+	</lane>
+	<lane name="snare" notes="38" level="73" hits="31">
+		<step index="0" chance="25" timing="18" spread="9" velocity="255"/>
+		<step index="1" chance="58" timing="0" spread="69" velocity="56" ghost="1"/>
+		<step index="2" chance="42" timing="3" spread="24" velocity="53"/>
+		<step index="3" chance="67" timing="0" spread="48" velocity="156"/>
+		<step index="4" chance="33" timing="-12" spread="18" velocity="91"/>
+	</lane>
+	<lane name="hat" notes="42" level="89" hits="26">
+		<step index="0" chance="58" timing="-12" spread="18" velocity="160"/>
+		<step index="1" chance="25" timing="6" spread="15" velocity="53"/>
+		<step index="2" chance="58" timing="-3" spread="18" velocity="70"/>
+		<step index="3" chance="33" timing="3" spread="9" velocity="151"/>
+		<step index="4" chance="42" timing="-3" spread="24" velocity="74" ghost="1"/>
+	</lane>
+	<lane name="tom" notes="41,43,50" level="107" hits="16">
+		<step index="0" chance="17" timing="-3" spread="39" velocity="141"/>
+		<step index="2" chance="25" timing="-24" spread="66" velocity="59"/>
+		<step index="3" chance="17" timing="33" spread="75" velocity="106"/>
+		<step index="4" chance="17" timing="9" spread="69" velocity="109"/>
+	</lane>
+</groove>

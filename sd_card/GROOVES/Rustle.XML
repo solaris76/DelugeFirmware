@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<groove version="1" name="Rustle" steps="16" meter="4/4" bpm="94" boost="3.00,2.50" cycles="5">
+	<lane name="kick" notes="36" level="104" hits="22">
+		<step index="0" chance="80" timing="-3" spread="3" velocity="130"/>
+		<step index="2" chance="40" timing="-3" spread="3" velocity="140"/>
+		<step index="4" chance="20" timing="0" spread="0" velocity="52"/>
+		<step index="5" chance="40" timing="6" spread="0" velocity="78"/>
+		<step index="6" chance="20" timing="-9" spread="0" velocity="155"/>
+		<step index="7" chance="40" timing="3" spread="3" velocity="58"/>
+		<step index="8" chance="60" timing="0" spread="6" velocity="122"/>
+		<step index="9" chance="20" timing="9" spread="0" velocity="69" ghost="1"/>
+		<step index="10" chance="60" timing="0" spread="6" velocity="108"/>
+		<step index="13" chance="20" timing="0" spread="0" velocity="62"/>
+		<step index="14" chance="20" timing="0" spread="0" velocity="88"/>
+		<step index="15" chance="20" timing="6" spread="0" velocity="70"/>
+	</lane>
+	<lane name="snare" notes="38" level="65" hits="32">
+		<step index="1" chance="40" timing="3" spread="3" velocity="40" ghost="1"/>
+		<step index="2" chance="40" timing="3" spread="3" velocity="115"/>
+		<step index="3" chance="20" timing="6" spread="0" velocity="50" ghost="1"/>
+		<step index="4" chance="80" timing="-3" spread="6" velocity="238"/>
+		<step index="5" chance="20" timing="0" spread="0" velocity="54" ghost="1"/>
+		<step index="6" chance="40" timing="0" spread="0" velocity="69" ghost="1"/>
+		<step index="7" chance="60" timing="3" spread="6" velocity="95"/>
+		<step index="8" chance="20" timing="9" spread="0" velocity="162"/>
+		<step index="9" chance="20" timing="0" spread="0" velocity="48" ghost="1"/>
+		<step index="10" chance="20" timing="0" spread="0" velocity="105"/>
+		<step index="11" chance="20" timing="0" spread="0" velocity="66" ghost="1"/>
+		<step index="12" chance="60" timing="3" spread="3" velocity="255"/>
+		<step index="13" chance="40" timing="3" spread="3" velocity="52" ghost="1"/>
+		<step index="14" chance="20" timing="-9" spread="0" velocity="42"/>
+		<step index="15" chance="20" timing="6" spread="0" velocity="255"/>
+	</lane>
+	<lane name="ride" notes="51" level="92" hits="32">
+		<step index="0" chance="60" timing="6" spread="3" velocity="135"/>
+		<step index="1" chance="40" timing="6" spread="0" velocity="100"/>
+		<step index="2" chance="40" timing="0" spread="0" velocity="82"/>
+		<step index="3" chance="40" timing="3" spread="3" velocity="110"/>
+		<step index="4" chance="40" timing="3" spread="3" velocity="112"/>
+		<step index="5" chance="40" timing="6" spread="0" velocity="78"/>
+		<step index="6" chance="40" timing="0" spread="0" velocity="108"/>
+		<step index="7" chance="40" timing="0" spread="0" velocity="88"/>
+		<step index="8" chance="40" timing="0" spread="0" velocity="72"/>
+		<step index="9" chance="40" timing="6" spread="0" velocity="105"/>
+		<step index="10" chance="20" timing="9" spread="0" velocity="168"/>
+		<step index="11" chance="40" timing="0" spread="0" velocity="69" ghost="1"/>
+		<step index="12" chance="60" timing="3" spread="3" velocity="160"/>
+		<step index="13" chance="20" timing="-9" spread="0" velocity="42"/>
+		<step index="14" chance="40" timing="0" spread="6" velocity="75"/>
+		<step index="15" chance="40" timing="3" spread="3" velocity="102"/>
+	</lane>
+	<lane name="tom" notes="41,43,50" level="113" hits="13">
+		<step index="0" chance="20" timing="0" spread="0" velocity="128"/>
+		<step index="5" chance="20" timing="0" spread="0" velocity="132"/>
+		<step index="6" chance="20" timing="0" spread="0" velocity="118"/>
+		<step index="8" chance="20" timing="6" spread="0" velocity="63" ghost="1"/>
+		<step index="9" chance="20" timing="6" spread="0" velocity="78"/>
+		<step index="10" chance="20" timing="0" spread="0" velocity="132"/>
+		<step index="12" chance="20" timing="6" spread="0" velocity="85"/>
+		<step index="14" chance="20" timing="0" spread="0" velocity="132"/>
+		<step index="15" chance="20" timing="6" spread="0" velocity="110"/>
+	</lane>
+</groove>

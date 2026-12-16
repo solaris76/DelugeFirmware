@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<groove version="1" name="Hope" steps="16" meter="4/4" boost="3.00,2.00" cycles="80">
+	<lane name="kick" notes="36" level="58" hits="304">
+		<step index="0" chance="10" timing="15" spread="45" velocity="52"/>
+		<step index="2" chance="62" timing="12" spread="27" velocity="116"/>
+		<step index="3" chance="11" timing="42" spread="39" velocity="74"/>
+		<step index="5" chance="32" timing="-12" spread="24" velocity="80"/>
+		<step index="8" chance="91" timing="6" spread="21" velocity="94"/>
+		<step index="11" chance="56" timing="-18" spread="24" velocity="108"/>
+		<step index="12" chance="28" timing="18" spread="24" velocity="110"/>
+		<step index="14" chance="59" timing="-3" spread="24" velocity="114"/>
+	</lane>
+	<lane name="snare" notes="38" level="52" hits="296">
+		<step index="1" chance="78" timing="15" spread="33" velocity="104"/>
+		<step index="2" chance="14" timing="-6" spread="42" velocity="128"/>
+		<step index="4" chance="60" timing="6" spread="30" velocity="116"/>
+		<step index="5" chance="25" timing="12" spread="33" velocity="76"/>
+		<step index="7" chance="59" timing="0" spread="27" velocity="100"/>
+		<step index="9" chance="11" timing="9" spread="24" velocity="84"/>
+		<step index="11" chance="32" timing="18" spread="27" velocity="86"/>
+		<step index="14" chance="39" timing="6" spread="27" velocity="100"/>
+		<step index="15" chance="11" timing="3" spread="27" velocity="72"/>
+	</lane>
+	<lane name="hat" notes="42" level="24" hits="1121">
+		<step index="0" chance="98" timing="15" spread="33" velocity="186"/>
+		<step index="1" chance="89" timing="12" spread="33" velocity="18"/>
+		<step index="2" chance="98" timing="6" spread="27" velocity="150"/>
+		<step index="3" chance="80" timing="15" spread="33" velocity="62"/>
+		<step index="4" chance="99" timing="0" spread="27" velocity="124"/>
+		<step index="5" chance="90" timing="3" spread="30" velocity="54"/>
+		<step index="6" chance="91" timing="-6" spread="30" velocity="146"/>
+		<step index="7" chance="96" timing="-3" spread="27" velocity="40"/>
+		<step index="8" chance="99" timing="3" spread="27" velocity="158"/>
+		<step index="9" chance="49" timing="9" spread="48" velocity="58" ghost="1"/>
+		<step index="10" chance="96" timing="0" spread="33" velocity="132"/>
+		<step index="11" chance="92" timing="-3" spread="30" velocity="80"/>
+		<step index="12" chance="81" timing="9" spread="36" velocity="82"/>
+		<step index="13" chance="79" timing="0" spread="33" velocity="86"/>
+		<step index="14" chance="98" timing="3" spread="27" velocity="154"/>
+		<step index="15" chance="59" timing="21" spread="30" velocity="54" ghost="1"/>
+	</lane>
+</groove>

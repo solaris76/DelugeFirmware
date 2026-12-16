@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<groove version="1" name="Murmur" steps="16" meter="4/4" bpm="94" boost="3.00,1.00" cycles="4">
+	<lane name="kick" notes="36" level="106" hits="20">
+		<step index="0" chance="75" timing="3" spread="6" velocity="109"/>
+		<step index="2" chance="25" timing="12" spread="0" velocity="111"/>
+		<step index="3" chance="50" timing="12" spread="0" velocity="94"/>
+		<step index="6" chance="50" timing="0" spread="0" velocity="99"/>
+		<step index="7" chance="50" timing="12" spread="0" velocity="97"/>
+		<step index="9" chance="50" timing="0" spread="0" velocity="105"/>
+		<step index="10" chance="50" timing="6" spread="6" velocity="103"/>
+		<step index="12" chance="50" timing="6" spread="6" velocity="101"/>
+		<step index="13" chance="50" timing="0" spread="0" velocity="91"/>
+		<step index="15" chance="50" timing="6" spread="6" velocity="92"/>
+	</lane>
+	<lane name="snare" notes="38" level="77" hits="21">
+		<step index="1" chance="50" timing="12" spread="0" velocity="58" ghost="1"/>
+		<step index="2" chance="25" timing="12" spread="0" velocity="65" ghost="1"/>
+		<step index="4" chance="100" timing="9" spread="6" velocity="160"/>
+		<step index="5" chance="25" timing="0" spread="0" velocity="62" ghost="1"/>
+		<step index="7" chance="50" timing="6" spread="6" velocity="59" ghost="1"/>
+		<step index="9" chance="50" timing="6" spread="6" velocity="56" ghost="1"/>
+		<step index="12" chance="100" timing="6" spread="6" velocity="145"/>
+		<step index="13" chance="50" timing="12" spread="0" velocity="57" ghost="1"/>
+		<step index="15" chance="50" timing="12" spread="0" velocity="74" ghost="1"/>
+	</lane>
+	<lane name="hat" notes="46" level="79" hits="32">
+		<step index="0" chance="100" timing="15" spread="3" velocity="154"/>
+		<step index="2" chance="100" timing="6" spread="6" velocity="43"/>
+		<step index="4" chance="100" timing="0" spread="0" velocity="148"/>
+		<step index="6" chance="100" timing="3" spread="6" velocity="45"/>
+		<step index="8" chance="100" timing="3" spread="9" velocity="159"/>
+		<step index="10" chance="100" timing="3" spread="6" velocity="49"/>
+		<step index="12" chance="100" timing="3" spread="6" velocity="160"/>
+		<step index="14" chance="100" timing="0" spread="0" velocity="42"/>
+	</lane>
+</groove>

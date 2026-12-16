@@ -47,7 +47,7 @@ hits are ghost notes:
 python3 scripts/groove/midi_to_groove.py "my grooves" -o GROOVES --summary GROOVES/summary.csv
 ```
 
-Copy the `.XML` files to a `GROOVES` folder at the root of the SD card. The Deluge reads up
+A ready-made set of 50 grooves is in the repo's `sd_card/GROOVES` folder. Copy the `.XML` files to a `GROOVES` folder at the root of the SD card. The Deluge reads up
 to 50 of them at startup (restart after adding files) and lists them after the built-in
 templates. Sub-folders are ignored: keep your favourites in `GROOVES` itself. Songs save the groove's file name; if the file is
 missing, the groove does nothing but the name is kept. The summary CSV describes every

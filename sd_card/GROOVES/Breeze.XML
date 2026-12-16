@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<groove version="1" name="Breeze" steps="16" meter="4/4" bpm="101" boost="3.00,1.00" cycles="16">
+	<lane name="kick" notes="36" level="104" hits="20">
+		<step index="0" chance="50" timing="0" spread="3" velocity="101"/>
+		<step index="12" chance="56" timing="-3" spread="3" velocity="102"/>
+	</lane>
+	<lane name="snare" notes="38" level="59" hits="44">
+		<step index="2" chance="69" timing="0" spread="3" velocity="31"/>
+		<step index="8" chance="100" timing="0" spread="3" velocity="200"/>
+		<step index="10" chance="25" timing="6" spread="6" velocity="38" ghost="1"/>
+		<step index="12" chance="19" timing="6" spread="9" velocity="35" ghost="1"/>
+		<step index="14" chance="56" timing="3" spread="6" velocity="60" ghost="1"/>
+	</lane>
+	<lane name="hat" notes="42,44" level="64" hits="116">
+		<step index="0" chance="100" timing="0" spread="6" velocity="102"/>
+		<step index="2" chance="94" timing="3" spread="3" velocity="98"/>
+		<step index="4" chance="100" timing="3" spread="6" velocity="94"/>
+		<step index="6" chance="100" timing="0" spread="6" velocity="82"/>
+		<step index="8" chance="50" timing="6" spread="3" velocity="164"/>
+		<step index="10" chance="100" timing="0" spread="3" velocity="86"/>
+		<step index="12" chance="88" timing="0" spread="6" velocity="109"/>
+		<step index="14" chance="88" timing="0" spread="6" velocity="97"/>
+	</lane>
+	<lane name="other" notes="54" level="89" hits="13">
+		<step index="8" chance="50" timing="3" spread="3" velocity="101"/>
+		<step index="12" chance="12" timing="0" spread="0" velocity="66" ghost="1"/>
+		<step index="14" chance="12" timing="3" spread="0" velocity="121"/>
+	</lane>
+</groove>

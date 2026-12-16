@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<groove version="1" name="Crack" steps="16" meter="4/4" bpm="101" boost="3.00,1.22" cycles="8">
+	<lane name="kick" notes="36" level="86" hits="28">
+		<step index="0" chance="38" timing="3" spread="6" velocity="117"/>
+		<step index="3" chance="38" timing="0" spread="9" velocity="70" ghost="1"/>
+		<step index="4" chance="50" timing="9" spread="12" velocity="109"/>
+		<step index="6" chance="25" timing="18" spread="15" velocity="89"/>
+		<step index="7" chance="88" timing="-3" spread="9" velocity="105"/>
+		<step index="9" chance="12" timing="-3" spread="0" velocity="72"/>
+		<step index="10" chance="12" timing="-3" spread="0" velocity="112"/>
+		<step index="13" chance="12" timing="0" spread="0" velocity="122"/>
+		<step index="15" chance="75" timing="9" spread="15" velocity="101"/>
+	</lane>
+	<lane name="snare" notes="38" level="37" hits="54">
+		<step index="1" chance="50" timing="-3" spread="12" velocity="65" ghost="1"/>
+		<step index="2" chance="38" timing="3" spread="9" velocity="72"/>
+		<step index="3" chance="50" timing="0" spread="6" velocity="59" ghost="1"/>
+		<step index="5" chance="88" timing="-3" spread="18" velocity="40"/>
+		<step index="6" chance="75" timing="-6" spread="9" velocity="46"/>
+		<step index="8" chance="100" timing="3" spread="15" velocity="255"/>
+		<step index="10" chance="12" timing="42" spread="0" velocity="73" ghost="1"/>
+		<step index="11" chance="75" timing="0" spread="6" velocity="58"/>
+		<step index="13" chance="75" timing="-3" spread="9" velocity="57"/>
+		<step index="14" chance="75" timing="-3" spread="6" velocity="105"/>
+		<step index="15" chance="12" timing="-6" spread="0" velocity="255"/>
+	</lane>
+	<lane name="hat" notes="44" level="123" hits="15">
+		<step index="4" chance="100" timing="3" spread="12" velocity="100"/>
+		<step index="11" chance="12" timing="36" spread="0" velocity="104"/>
+		<step index="12" chance="75" timing="0" spread="6" velocity="99"/>
+	</lane>
+	<lane name="ride" notes="51" level="57" hits="58">
+		<step index="0" chance="75" timing="0" spread="9" velocity="138"/>
+		<step index="2" chance="88" timing="0" spread="9" velocity="49"/>
+		<step index="4" chance="100" timing="6" spread="12" velocity="133"/>
+		<step index="6" chance="100" timing="3" spread="12" velocity="51"/>
+		<step index="8" chance="100" timing="3" spread="15" velocity="189"/>
+		<step index="10" chance="100" timing="6" spread="12" velocity="45"/>
+		<step index="12" chance="100" timing="9" spread="12" velocity="126"/>
+		<step index="14" chance="62" timing="3" spread="6" velocity="57"/>
+	</lane>
+	<lane name="tom" notes="43,48,50" level="96" hits="6">
+		<step index="11" chance="12" timing="9" spread="0" velocity="121"/>
+		<step index="12" chance="12" timing="39" spread="0" velocity="77"/>
+		<step index="13" chance="12" timing="42" spread="0" velocity="87"/>
+		<step index="14" chance="25" timing="21" spread="21" velocity="88"/>
+		<step index="15" chance="12" timing="-3" spread="0" velocity="140"/>
+	</lane>
+	<lane name="other" notes="49,55" level="127" hits="2">
+		<step index="0" chance="12" timing="6" spread="0" velocity="100"/>
+		<step index="15" chance="12" timing="45" spread="0" velocity="100"/>
+	</lane>
+</groove>
