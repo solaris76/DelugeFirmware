@@ -438,17 +438,17 @@ PLACE_SDRAM_BSS HorizontalMenu randomizerMenu{STRING_FOR_RANDOMIZER,
 // Kit groove overlay
 namespace groove_data = deluge::model::clip::sequencer::groove;
 PLACE_SDRAM_BSS clip_groove::Template grooveTemplateMenu{STRING_FOR_GROOVE_TEMPLATE};
-PLACE_SDRAM_BSS clip_groove::Amount grooveAmountMenu{
-    STRING_FOR_GROOVE_AMOUNT, STRING_FOR_GROOVE_AMOUNT_SHORT,
-    &groove_data::Amounts::timing, &groove_data::RowOverride::timing};
-PLACE_SDRAM_BSS clip_groove::Amount grooveVelocityMenu{
-    STRING_FOR_GROOVE_VELOCITY, STRING_FOR_GROOVE_VELOCITY_SHORT,
-    &groove_data::Amounts::velocity, &groove_data::RowOverride::velocity};
-PLACE_SDRAM_BSS clip_groove::Amount grooveGhostsMenu{
-    STRING_FOR_GROOVE_GHOSTS, STRING_FOR_GROOVE_GHOSTS_SHORT,
-    &groove_data::Amounts::ghosts, &groove_data::RowOverride::ghosts};
+PLACE_SDRAM_BSS clip_groove::Lane grooveLaneMenu{STRING_FOR_GROOVE_LANE};
+PLACE_SDRAM_BSS clip_groove::Amount grooveAmountMenu{STRING_FOR_GROOVE_AMOUNT, STRING_FOR_GROOVE_AMOUNT_SHORT,
+                                                     &groove_data::Amounts::timing, &groove_data::RowOverride::timing};
+PLACE_SDRAM_BSS clip_groove::Amount grooveVelocityMenu{STRING_FOR_GROOVE_VELOCITY, STRING_FOR_GROOVE_VELOCITY_SHORT,
+                                                       &groove_data::Amounts::velocity,
+                                                       &groove_data::RowOverride::velocity};
+PLACE_SDRAM_BSS clip_groove::Amount grooveGhostsMenu{STRING_FOR_GROOVE_GHOSTS, STRING_FOR_GROOVE_GHOSTS_SHORT,
+                                                     &groove_data::Amounts::ghosts, &groove_data::RowOverride::ghosts};
 PLACE_SDRAM_BSS clip_groove::Submenu grooveMenu{
-    STRING_FOR_GROOVE, {&grooveTemplateMenu, &grooveAmountMenu, &grooveVelocityMenu, &grooveGhostsMenu},
+    STRING_FOR_GROOVE,
+    {&grooveTemplateMenu, &grooveLaneMenu, &grooveAmountMenu, &grooveVelocityMenu, &grooveGhostsMenu},
     HorizontalMenu::Layout::DYNAMIC};
 
 // Arp: Basic

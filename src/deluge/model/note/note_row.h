@@ -20,8 +20,8 @@
 #include "definitions_cxx.hpp"
 #include "gui/colour/colour.h"
 #include "io/midi/learned_midi.h"
-#include "model/iterance/iterance.h"
 #include "model/clip/sequencer/groove/clip_groove.h"
+#include "model/iterance/iterance.h"
 #include "model/note/note_vector.h"
 #include "modulation/params/param_manager.h"
 #include "processing/sound/sound_instrument.h"
@@ -148,6 +148,9 @@ public:
 	NoteVector notes;
 	deluge::model::clip::sequencer::groove::RowOverride grooveOverride{};
 	std::optional<deluge::model::clip::sequencer::groove::TemplateId> grooveTemplateOverride;
+	deluge::model::clip::sequencer::groove::Lane grooveLane = deluge::model::clip::sequencer::groove::Lane::Auto;
+	// The lane this row follows: grooveLane, or for Auto its MIDI note or name.
+	deluge::model::clip::sequencer::groove::Lane effectiveGrooveLane() const;
 	// values for whole row
 	uint8_t probabilityValue;
 	Iterance iteranceValue;

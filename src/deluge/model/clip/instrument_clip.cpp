@@ -31,6 +31,7 @@
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip_instance.h"
+#include "model/clip/sequencer/groove/groove_library.h"
 #include "model/clip/sequencer/modes/step_sequencer_mode.h"
 #include "model/clip/sequencer/sequencer_mode_manager.h"
 #include "model/consequence/consequence_note_row_mute.h"
@@ -2538,7 +2539,10 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 	writer.writeAttribute("inKeyScrollOffset", keyboardState.inKey.scrollOffset);
 	writer.writeAttribute("inKeyRowInterval", keyboardState.inKey.rowInterval);
 	if (output->type == OutputType::KIT) {
-		if (grooveTemplate != groove::TemplateId::BrokenPocket) {
+		if (!groove::isBuiltIn(grooveTemplate)) {
+			writer.writeAttribute("grooveFile", groove::grooveLibrary.name(grooveTemplate).data());
+		}
+		else if (grooveTemplate != groove::TemplateId::BrokenPocket) {
 			writer.writeAttribute("grooveTemplate", static_cast<int32_t>(grooveTemplate));
 		}
 		if (grooveAmounts.timing != 0) {
@@ -2825,6 +2829,12 @@ someError:
 
 		else if (!strcmp(tagName, "grooveTemplate")) {
 			if (auto value = groove::parseTemplate(reader.readTagOrAttributeValueInt())) {
+				grooveTemplate = *value;
+			}
+		}
+
+		else if (!strcmp(tagName, "grooveFile")) {
+			if (auto value = groove::grooveLibrary.findOrAdd(reader.readTagOrAttributeValue())) {
 				grooveTemplate = *value;
 			}
 		}

@@ -1120,6 +1120,8 @@ PLACE_SDRAM_DATA Language english{
         {STRING_FOR_GROOVE_LATE_SHORT, "LATE"},
         {STRING_FOR_GROOVE_SHUFFLE, "Shuffle"},
         {STRING_FOR_GROOVE_SHUFFLE_SHORT, "SHFL"},
+        {STRING_FOR_GROOVE_LANE, "Lane"},
+        {STRING_FOR_GROOVE_LANE_SHORT, "Lane"},
     },
 };
 } // namespace deluge::l10n::built_in

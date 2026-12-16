@@ -8,7 +8,13 @@ In a kit clip, press **Select > Groove**. On OLED, with Horizontal Menus enabled
 the four controls appear side by side, as in Randomizer. On 7SEG, use the normal
 menu list.
 
-- **Template** selects Broken Pocket, Late Pocket or Shuffle.
+- **Template** selects Broken Pocket, Late Pocket or Shuffle, or a groove from the
+  card's `GROOVES` folder (see below).
+- **Lane** (rows only) says which drum in the groove this row follows: Kick, Snare,
+  Hat, Ride, Tom, Other or All. **Auto** uses the row's MIDI note for MIDI rows
+  (General MIDI: 36 kick, 38 snare, 42 hat, 51 ride...) and otherwise its name
+  (KICK/BD, SNARE/SD/CLAP/RIM, HAT/HH/CH/OH, RIDE, TOM). A row it can't place, or a
+  groove without that drum, follows **All**, the blend of every drum in the groove.
 - **Amount** blends the timing offsets into the onsets you programmed or played.
   It adds to their original timing rather than quantizing them first.
 - **Velocity** independently blends the template's accents into the actual hits.
@@ -22,6 +28,24 @@ follows the kit value, whereas **0** overrides that specific control to off.
 Try setting the kit timing first, setting your kick row's Amount to 0, and
 bringing up Ghosts just on the snare. Amount, Velocity and Ghosts default to 0.
 Settings are saved in the song and carried when clips are duplicated.
+
+## Grooves from drum MIDI
+
+`scripts/groove/midi_to_groove.py` turns drum MIDI (General MIDI notes, any meter that
+divides into 16ths) into groove files. For each drum and each 16th it measures how early
+or late the drummer plays, how loud compared with that drum's average, and which quiet
+hits are ghost notes:
+
+```sh
+python3 scripts/groove/midi_to_groove.py "my grooves" -o GROOVES --summary GROOVES/summary.csv
+```
+
+Copy the `.XML` files to a `GROOVES` folder at the root of the SD card. The Deluge reads up
+to 50 of them at startup (restart after adding files) and lists them after the built-in
+templates. Sub-folders are ignored: keep your favourites in `GROOVES` itself. Songs save the groove's file name; if the file is
+missing, the groove does nothing but the name is kept. The summary CSV describes every
+groove's swing, push and drag, accents and ghost notes to help pick. Shuffle and triplet
+grooves (`feel="triplet"`) only partly fit the 16th grid.
 
 ## Current playback scope
 

@@ -651,6 +651,8 @@ PLACE_SDRAM_DATA Language seven_segment{
         {STRING_FOR_GROOVE_LATE_SHORT, "LATE"},
         {STRING_FOR_GROOVE_SHUFFLE, "SHFL"},
         {STRING_FOR_GROOVE_SHUFFLE_SHORT, "SHFL"},
+        {STRING_FOR_GROOVE_LANE, "LANE"},
+        {STRING_FOR_GROOVE_LANE_SHORT, "LANE"},
     },
     &built_in::english,
 };

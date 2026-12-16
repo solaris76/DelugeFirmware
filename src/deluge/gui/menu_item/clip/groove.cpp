@@ -4,6 +4,7 @@
 #include "gui/ui/sound_editor.h"
 #include "hid/display/oled.h"
 #include "model/clip/instrument_clip.h"
+#include "model/clip/sequencer/groove/groove_library.h"
 #include "model/instrument/kit.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
@@ -12,10 +13,9 @@ namespace deluge::gui::menu_item::clip_groove {
 namespace {
 using enum l10n::String;
 constexpr int32_t kInherit = -1;
-constexpr int32_t kTemplateMax = static_cast<int32_t>(groove::TemplateId::Shuffle);
 
 int32_t templateIndex(groove::TemplateId id) {
-	return std::clamp<int32_t>(static_cast<int32_t>(id), 0, kTemplateMax);
+	return std::clamp<int32_t>(static_cast<int32_t>(id), 0, groove::grooveLibrary.size() - 1);
 }
 
 InstrumentClip* currentKitClip() {
@@ -55,6 +55,11 @@ deluge::vector<std::string_view> Template::getOptions(OptType optType) {
 	options.push_back(l10n::getView(shortened ? STRING_FOR_GROOVE_BROKEN_SHORT : STRING_FOR_GROOVE_BROKEN));
 	options.push_back(l10n::getView(shortened ? STRING_FOR_GROOVE_LATE_SHORT : STRING_FOR_GROOVE_LATE));
 	options.push_back(l10n::getView(shortened ? STRING_FOR_GROOVE_SHUFFLE_SHORT : STRING_FOR_GROOVE_SHUFFLE));
+	// Then the grooves from the card's GROOVES folder, by file name.
+	auto& library = groove::grooveLibrary;
+	for (int32_t id = groove::kBuiltInCount; id < library.size(); ++id) {
+		options.push_back(library.name(static_cast<groove::TemplateId>(id)));
+	}
 	return options;
 }
 
@@ -89,6 +94,36 @@ void Template::writeCurrentValue() {
 			return;
 		}
 		clip->expectEvent();
+	}
+}
+
+bool Lane::isRelevant(ModControllableAudio*, int32_t) const {
+	auto* clip = currentKitClip();
+	return clip && !soundEditor.editingKitAffectEntire() && selectedRow(clip);
+}
+
+deluge::vector<std::string_view> Lane::getOptions(OptType) {
+	// Order matches groove::Lane.
+	return {"Auto", "Kick", "Snare", "Hat", "Ride", "Tom", "Other", "All"};
+}
+
+void Lane::getColumnLabel(StringBuf& label) {
+	label.append(l10n::get(STRING_FOR_GROOVE_LANE_SHORT));
+}
+
+void Lane::readCurrentValue() {
+	auto* clip = currentKitClip();
+	auto* row = clip ? selectedRow(clip) : nullptr;
+	setValue(row ? static_cast<int32_t>(row->grooveLane) : 0);
+}
+
+void Lane::writeCurrentValue() {
+	if (auto* clip = currentKitClip()) {
+		if (auto* row = selectedRow(clip)) {
+			row->grooveLane =
+			    static_cast<groove::Lane>(std::clamp<int32_t>(getValue(), 0, groove::kLaneOptionCount - 1));
+			clip->expectEvent();
+		}
 	}
 }
 

@@ -25,6 +25,7 @@
 #include "memory/general_memory_allocator.h"
 #include "model/action/action.h"
 #include "model/clip/instrument_clip.h"
+#include "model/clip/sequencer/groove/groove_library.h"
 #include "model/consequence/consequence_note_existence.h"
 #include "model/drum/drum_name.h"
 #include "model/drum/gate_drum.h"
@@ -2053,19 +2054,34 @@ bool NoteRow::canPlayGroove(ModelStackWithNoteRow* modelStack) {
 	       && !(notes.getNumElements() == 1 && notes.getLast()->isDrone(loopLength));
 }
 
+groove::Lane NoteRow::effectiveGrooveLane() const {
+	if (grooveLane != groove::Lane::Auto) {
+		return grooveLane;
+	}
+	if (!drum) {
+		return groove::Lane::All;
+	}
+	// External drums are mapped to General MIDI notes; anything else goes by its name.
+	if (drum->type == DrumType::MIDI) {
+		return groove::laneForMidiNote(static_cast<MIDIDrum*>(drum)->note);
+	}
+	return groove::laneForName(drum->drumName).value_or(groove::Lane::All);
+}
+
 int32_t NoteRow::processGroove(ModelStackWithNoteRow* modelStack, int32_t currentPos, int32_t loopLength,
-                              int32_t ticksSinceLast, PendingNoteOnList* pendingNoteOnList) {
+                               int32_t ticksSinceLast, PendingNoteOnList* pendingNoteOnList) {
 	auto* clip = static_cast<InstrumentClip*>(modelStack->getTimelineCounter());
 	auto settings = groove::resolve(clip->grooveAmounts, grooveOverride);
-	auto const& pattern = groove::templateFor(grooveTemplateOverride.value_or(clip->grooveTemplate));
+	auto const& pattern =
+	    groove::grooveLibrary.get(grooveTemplateOverride.value_or(clip->grooveTemplate)).lane(effectiveGrooveLane());
 	auto stepTicks = std::max<int32_t>(1, modelStack->song->getSixteenthNoteLength());
 	int32_t count = notes.getNumElements();
 	auto hitAt = [&](int32_t index) {
 		auto const* note = notes.getElement(index);
-		int32_t prevGap = index == 0 ? loopLength - notes.getLast()->pos + note->pos
-		                            : note->pos - notes.getElement(index - 1)->pos;
+		int32_t prevGap =
+		    index == 0 ? loopLength - notes.getLast()->pos + note->pos : note->pos - notes.getElement(index - 1)->pos;
 		int32_t nextGap = index + 1 == count ? loopLength - note->pos + notes.getElement(0)->pos
-		                                   : notes.getElement(index + 1)->pos - note->pos;
+		                                     : notes.getElement(index + 1)->pos - note->pos;
 		auto hit = groove::applyUnwrapped(pattern, settings, {note->pos, note->velocity}, stepTicks, loopLength,
 		                                  prevGap, nextGap);
 		// Keep loop-conditioned hits in their own iteration near the loop seam.
@@ -2107,10 +2123,17 @@ int32_t NoteRow::processGroove(ModelStackWithNoteRow* modelStack, int32_t curren
 				return index < count && notes.getElement(index)->pos == tick;
 			};
 			if (!occupied(nextGhost->nominalTick) && !occupied(currentPos)) {
+				// Ghosts sit relative to how loud this row is actually played.
+				int64_t velocitySum = 0;
+				for (int32_t i = 0; i < count; ++i) {
+					velocitySum += notes.getElement(i)->velocity;
+				}
+				auto const& step = pattern.at(nextGhost->nominalTick / stepTicks);
 				Note ghost;
 				ghost.pos = nextGhost->nominalTick;
 				ghost.length = 1;
-				ghost.velocity = nextGhost->hit.velocity;
+				ghost.velocity =
+				    groove::ghostVelocity(step, settings.ghosts, static_cast<int32_t>(velocitySum / count));
 				ghost.probability = kNumProbabilityValues;
 				ghost.iterance = kDefaultIteranceValue;
 				ghost.fill = FillMode::OFF;
@@ -3454,6 +3477,14 @@ Error NoteRow::readFromFile(Deserializer& reader, int32_t* minY, InstrumentClip*
 		else if (!strcmp(tagName, "grooveTemplate")) {
 			grooveTemplateOverride = groove::parseTemplate(reader.readTagOrAttributeValueInt());
 		}
+		else if (!strcmp(tagName, "grooveFile")) {
+			grooveTemplateOverride = groove::grooveLibrary.findOrAdd(reader.readTagOrAttributeValue());
+		}
+		else if (!strcmp(tagName, "grooveLane")) {
+			auto lane = reader.readTagOrAttributeValueInt();
+			grooveLane =
+			    lane > 0 && lane < groove::kLaneOptionCount ? static_cast<groove::Lane>(lane) : groove::Lane::Auto;
+		}
 		else if (!strcmp(tagName, "grooveTiming")) {
 			grooveOverride.timing = std::clamp<int32_t>(reader.readTagOrAttributeValueInt(), 0, 100);
 		}
@@ -3463,7 +3494,6 @@ Error NoteRow::readFromFile(Deserializer& reader, int32_t* minY, InstrumentClip*
 		else if (!strcmp(tagName, "grooveGhosts")) {
 			grooveOverride.ghosts = std::clamp<int32_t>(reader.readTagOrAttributeValueInt(), 0, 100);
 		}
-
 
 		else if (!strcmp(tagName, "y")) {
 			y = reader.readTagOrAttributeValueInt();
@@ -3833,7 +3863,15 @@ void NoteRow::writeToFile(Serializer& writer, int32_t drumIndex, InstrumentClip*
 	if (forKit) {
 		writer.writeAttribute("colourOffset", getColourOffset(clip));
 		if (grooveTemplateOverride) {
-			writer.writeAttribute("grooveTemplate", static_cast<int32_t>(*grooveTemplateOverride));
+			if (groove::isBuiltIn(*grooveTemplateOverride)) {
+				writer.writeAttribute("grooveTemplate", static_cast<int32_t>(*grooveTemplateOverride));
+			}
+			else {
+				writer.writeAttribute("grooveFile", groove::grooveLibrary.name(*grooveTemplateOverride).data());
+			}
+		}
+		if (grooveLane != groove::Lane::Auto) {
+			writer.writeAttribute("grooveLane", static_cast<int32_t>(grooveLane));
 		}
 		if (grooveOverride.timing) {
 			writer.writeAttribute("grooveTiming", static_cast<int32_t>(*grooveOverride.timing));
@@ -3844,7 +3882,6 @@ void NoteRow::writeToFile(Serializer& writer, int32_t drumIndex, InstrumentClip*
 		if (grooveOverride.ghosts) {
 			writer.writeAttribute("grooveGhosts", static_cast<int32_t>(*grooveOverride.ghosts));
 		}
-
 	}
 
 	if (loopLengthIfIndependent) {
