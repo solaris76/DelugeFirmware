@@ -21,6 +21,7 @@
 #include "gui/ui/keyboard/state_data.h"
 #include "gui/views/instrument_clip_view.h"
 #include "io/midi/midi_routing.h"
+#include "model/clip/sequencer/groove/clip_groove.h"
 #include "model/note/note_row_vector.h"
 #include "modulation/arpeggiator.h"
 #include <map>
@@ -154,6 +155,11 @@ public:
 	uint8_t backedUpMIDIOutputDevice{deluge::io::midi::kMIDIOutputDeviceMatchUnspecified};
 	String backedUpMIDIOutputDeviceName;
 	bool backedUpMIDIOutputDeviceWasSpecified{false};
+
+	// Clip-wide kit playback overlay; individual drum rows can override these settings.
+	deluge::model::clip::sequencer::groove::Amounts grooveAmounts{};
+	deluge::model::clip::sequencer::groove::TemplateId grooveTemplate{
+	    deluge::model::clip::sequencer::groove::TemplateId::BrokenPocket};
 
 	bool affectEntire;
 

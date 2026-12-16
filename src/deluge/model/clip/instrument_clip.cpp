@@ -58,6 +58,7 @@
 #include "util/firmware_version.h"
 #include "util/functions.h"
 #include "util/try.h"
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <new>
@@ -66,6 +67,7 @@
 #include "playback/mode/playback_mode.h"
 
 namespace params = deluge::modulation::params;
+namespace groove = deluge::model::clip::sequencer::groove;
 
 // Supplying song is optional, and basically only for the purpose of setting yScroll according to root note
 InstrumentClip::InstrumentClip(Song* song) : Clip(ClipType::INSTRUMENT), noteRows() {
@@ -141,6 +143,8 @@ void InstrumentClip::copyBasicsFrom(Clip const* otherClip) {
 	sequenceDirectionMode = otherInstrumentClip->sequenceDirectionMode;
 
 	affectEntire = otherInstrumentClip->affectEntire;
+	grooveAmounts = otherInstrumentClip->grooveAmounts;
+	grooveTemplate = otherInstrumentClip->grooveTemplate;
 
 	memcpy(backedUpInstrumentSlot, otherInstrumentClip->backedUpInstrumentSlot, sizeof(backedUpInstrumentSlot));
 	memcpy(backedUpInstrumentSubSlot, otherInstrumentClip->backedUpInstrumentSubSlot,
@@ -865,6 +869,9 @@ void InstrumentClip::processCurrentPos(ModelStackWithTimelineCounter* modelStack
 
 		for (int32_t i = 0; i < pendingNoteOnList.count; i++) {
 
+			if (pendingNoteOnList.pendingNoteOns[i].grooveGhost) {
+				continue; // Ghosts are not a member of authored same-tick probability groups.
+			}
 			// If we found a 100%, we know we're not doing sum-to-100
 			if (pendingNoteOnList.pendingNoteOns[i].probability == kNumProbabilityValues) {
 				goto skipDoingSumTo100;
@@ -894,6 +901,9 @@ void InstrumentClip::processCurrentPos(ModelStackWithTimelineCounter* modelStack
 
 			for (int32_t i = 0; i < pendingNoteOnList.count; i++) {
 
+				if (pendingNoteOnList.pendingNoteOns[i].grooveGhost) {
+					continue;
+				}
 				// If any follow-previous-probability, skip this statistics-grabbing
 				if (pendingNoteOnList.pendingNoteOns[i].probability & 128) {
 					continue;
@@ -2527,6 +2537,20 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 	writer.writeAttribute("drumsZoomLevel", keyboardState.drums.zoom_level);
 	writer.writeAttribute("inKeyScrollOffset", keyboardState.inKey.scrollOffset);
 	writer.writeAttribute("inKeyRowInterval", keyboardState.inKey.rowInterval);
+	if (output->type == OutputType::KIT) {
+		if (grooveTemplate != groove::TemplateId::BrokenPocket) {
+			writer.writeAttribute("grooveTemplate", static_cast<int32_t>(grooveTemplate));
+		}
+		if (grooveAmounts.timing != 0) {
+			writer.writeAttribute("grooveTiming", grooveAmounts.timing);
+		}
+		if (grooveAmounts.velocity != 0) {
+			writer.writeAttribute("grooveVelocity", grooveAmounts.velocity);
+		}
+		if (grooveAmounts.ghosts != 0) {
+			writer.writeAttribute("grooveGhosts", grooveAmounts.ghosts);
+		}
+	}
 
 	writer.writeOpeningTagEnd();
 
@@ -2628,6 +2652,8 @@ someError:
 	reader.match('{');
 
 	instrumentWasLoadedByReferenceFromClip = nullptr;
+	grooveAmounts = {};
+	grooveTemplate = groove::TemplateId::BrokenPocket;
 
 	char const* tagName;
 
@@ -2795,6 +2821,24 @@ someError:
 
 		else if (!strcmp(tagName, "affectEntire")) {
 			affectEntire = reader.readTagOrAttributeValueInt();
+		}
+
+		else if (!strcmp(tagName, "grooveTemplate")) {
+			if (auto value = groove::parseTemplate(reader.readTagOrAttributeValueInt())) {
+				grooveTemplate = *value;
+			}
+		}
+
+		else if (!strcmp(tagName, "grooveTiming")) {
+			grooveAmounts.timing = std::clamp<int32_t>(reader.readTagOrAttributeValueInt(), 0, groove::kFullAmount);
+		}
+
+		else if (!strcmp(tagName, "grooveVelocity")) {
+			grooveAmounts.velocity = std::clamp<int32_t>(reader.readTagOrAttributeValueInt(), 0, groove::kFullAmount);
+		}
+
+		else if (!strcmp(tagName, "grooveGhosts")) {
+			grooveAmounts.ghosts = std::clamp<int32_t>(reader.readTagOrAttributeValueInt(), 0, groove::kFullAmount);
 		}
 
 		else if (!strcmp(tagName, "soundMidiCommand")) { // Only for pre V2.0 song files

@@ -40,3 +40,5 @@ add_subdirectory(oled_handshake)
 add_subdirectory(spec)
 add_subdirectory(unit)
 add_subdirectory(hardware)
+
+add_subdirectory(groove)

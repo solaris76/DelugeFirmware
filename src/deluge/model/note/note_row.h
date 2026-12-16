@@ -21,6 +21,7 @@
 #include "gui/colour/colour.h"
 #include "io/midi/learned_midi.h"
 #include "model/iterance/iterance.h"
+#include "model/clip/sequencer/groove/clip_groove.h"
 #include "model/note/note_vector.h"
 #include "modulation/params/param_manager.h"
 #include "processing/sound/sound_instrument.h"
@@ -70,6 +71,7 @@ struct SquareInfo {
 };
 
 struct PendingNoteOn {
+	bool grooveGhost;
 	NoteRow* noteRow;
 	int32_t noteRowId;
 	uint32_t sampleSyncLength;
@@ -144,6 +146,8 @@ public:
 	Drum* drum;
 	DrumName* firstOldDrumName;
 	NoteVector notes;
+	deluge::model::clip::sequencer::groove::RowOverride grooveOverride{};
+	std::optional<deluge::model::clip::sequencer::groove::TemplateId> grooveTemplateOverride;
 	// values for whole row
 	uint8_t probabilityValue;
 	Iterance iteranceValue;
@@ -242,6 +246,11 @@ public:
 	bool isDroning(int32_t effectiveLength);
 
 private:
+	bool canPlayGroove(ModelStackWithNoteRow* modelStack);
+	int32_t processGroove(ModelStackWithNoteRow* modelStack, int32_t currentPos, int32_t loopLength,
+	                      int32_t ticksSinceLast, PendingNoteOnList* pendingNoteOnList);
+	int32_t grooveOffTick_ = -1;
+	uint8_t grooveLift_ = 0;
 	void playNote(bool, ModelStackWithNoteRow* modelStack, Note*, int32_t ticksLate = 0, uint32_t samplesLate = 0,
 	              bool noteMightBeConstant = false, PendingNoteOnList* pendingNoteOnList = nullptr);
 	void playNextNote(InstrumentClip*, bool, bool noteMightBeConstant = false,

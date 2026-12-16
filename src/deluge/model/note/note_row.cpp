@@ -53,6 +53,8 @@ extern "C" {
 #include "RZA1/uart/sio_char.h"
 }
 
+namespace groove = deluge::model::clip::sequencer::groove;
+
 NoteRow::NoteRow(int16_t newY) {
 	y = newY;
 	muted = false;
@@ -96,6 +98,7 @@ Error NoteRow::beenCloned(ModelStackWithNoteRow* modelStack, bool shouldFlattenR
 
 	firstOldDrumName = nullptr;
 	ignoreNoteOnsBefore_ = 0;
+	grooveOffTick_ = -1;
 	// sequenced = false;
 
 	int32_t effectiveLength = modelStack->getLoopLength();
@@ -1876,6 +1879,7 @@ void NoteRow::deleteNoteByIndex(int32_t index, Action* action, int32_t noteRowId
 
 // note is usually supplied as NULL, and that means you don't get the lift-velocity
 void NoteRow::stopCurrentlyPlayingNote(ModelStackWithNoteRow* modelStack, bool actuallySoundChange, Note* note) {
+	grooveOffTick_ = -1;
 	if (!sequenced) {
 		return;
 	}
@@ -2037,6 +2041,113 @@ SequenceDirection NoteRow::getEffectiveSequenceDirectionMode(ModelStackWithNoteR
 	}
 }
 
+bool NoteRow::canPlayGroove(ModelStackWithNoteRow* modelStack) {
+	auto* clip = static_cast<InstrumentClip*>(modelStack->getTimelineCounter());
+	if (clip->output->type != OutputType::KIT || !drum || notes.getNumElements() == 0
+	    || playbackHandler.recording == RecordingMode::NORMAL
+	    || getEffectiveSequenceDirectionMode(modelStack) != SequenceDirection::FORWARD) {
+		return false;
+	}
+	int32_t loopLength = modelStack->getLoopLength();
+	return loopLength > 1 && notes.getLast()->pos < loopLength
+	       && !(notes.getNumElements() == 1 && notes.getLast()->isDrone(loopLength));
+}
+
+int32_t NoteRow::processGroove(ModelStackWithNoteRow* modelStack, int32_t currentPos, int32_t loopLength,
+                              int32_t ticksSinceLast, PendingNoteOnList* pendingNoteOnList) {
+	auto* clip = static_cast<InstrumentClip*>(modelStack->getTimelineCounter());
+	auto settings = groove::resolve(clip->grooveAmounts, grooveOverride);
+	auto const& pattern = groove::templateFor(grooveTemplateOverride.value_or(clip->grooveTemplate));
+	auto stepTicks = std::max<int32_t>(1, modelStack->song->getSixteenthNoteLength());
+	int32_t count = notes.getNumElements();
+	auto hitAt = [&](int32_t index) {
+		auto const* note = notes.getElement(index);
+		int32_t prevGap = index == 0 ? loopLength - notes.getLast()->pos + note->pos
+		                            : note->pos - notes.getElement(index - 1)->pos;
+		int32_t nextGap = index + 1 == count ? loopLength - note->pos + notes.getElement(0)->pos
+		                                   : notes.getElement(index + 1)->pos - note->pos;
+		auto hit = groove::applyUnwrapped(pattern, settings, {note->pos, note->velocity}, stepTicks, loopLength,
+		                                  prevGap, nextGap);
+		// Keep loop-conditioned hits in their own iteration near the loop seam.
+		if ((hit.tick < 0 || hit.tick >= loopLength) && note->iterance != kDefaultIteranceValue) {
+			hit.tick = note->pos;
+		}
+		return hit;
+	};
+	auto nextAuthored = groove::nextAuthored(count, loopLength, currentPos, hitAt);
+	bool authoredNow = nextAuthored && nextAuthored->hit.tick == currentPos;
+	auto nextGhost = groove::nextGhost(pattern, settings, stepTicks, loopLength, currentPos);
+	bool ghostNow = nextGhost && nextGhost->hit.tick == currentPos;
+
+	if (!sequenced) {
+		grooveOffTick_ = -1;
+	}
+	else if (authoredNow || grooveOffTick_ < 0 || grooveOffTick_ >= loopLength
+	         || groove::wrapTick(static_cast<int64_t>(currentPos) - grooveOffTick_, loopLength) <= ticksSinceLast) {
+		// Stop before retriggering. Preserve the recorded lift velocity if this was a grooved note.
+		Note liftNote;
+		liftNote.lift = grooveLift_;
+		stopCurrentlyPlayingNote(modelStack, true, grooveOffTick_ < 0 ? nullptr : &liftNote);
+	}
+
+	if (currentPos >= ignoreNoteOnsBefore_) {
+		if (authoredNow) {
+			Note played = *notes.getElement(nextAuthored->index);
+			played.velocity = nextAuthored->hit.velocity;
+			playNote(true, modelStack, &played, 0, 0, false, pendingNoteOnList);
+			if (sequenced) {
+				int32_t duration = std::clamp<int32_t>(played.length, 1, loopLength - 1);
+				grooveOffTick_ = groove::wrapTick(static_cast<int64_t>(currentPos) + duration, loopLength);
+				grooveLift_ = played.lift;
+			}
+		}
+		else if (ghostNow && !sequenced && pendingNoteOnList && pendingNoteOnList->count < kMaxNumNoteOnsPending) {
+			auto occupied = [&](int32_t tick) {
+				int32_t index = notes.search(tick, GREATER_OR_EQUAL);
+				return index < count && notes.getElement(index)->pos == tick;
+			};
+			if (!occupied(nextGhost->nominalTick) && !occupied(currentPos)) {
+				Note ghost;
+				ghost.pos = nextGhost->nominalTick;
+				ghost.length = 1;
+				ghost.velocity = nextGhost->hit.velocity;
+				ghost.probability = kNumProbabilityValues;
+				ghost.iterance = kDefaultIteranceValue;
+				ghost.fill = FillMode::OFF;
+				ghost.lift = kDefaultLiftValue;
+				auto pendingIndex = pendingNoteOnList->count;
+				playNote(true, modelStack, &ghost, 0, 0, false, pendingNoteOnList);
+				if (pendingNoteOnList->count > pendingIndex) {
+					pendingNoteOnList->pendingNoteOns[pendingIndex].grooveGhost = true;
+				}
+				if (sequenced) {
+					grooveOffTick_ = groove::wrapTick(static_cast<int64_t>(currentPos) + 1, loopLength);
+					grooveLift_ = ghost.lift;
+				}
+			}
+		}
+	}
+
+	if (authoredNow) {
+		nextAuthored = groove::nextAuthored(count, loopLength, currentPos + 1, hitAt);
+	}
+	if (ghostNow) {
+		nextGhost = groove::nextGhost(pattern, settings, stepTicks, loopLength, currentPos + 1);
+	}
+
+	int32_t next = loopLength - currentPos;
+	if (nextAuthored) {
+		next = std::min(next, nextAuthored->hit.tick - currentPos);
+	}
+	if (nextGhost) {
+		next = std::min(next, nextGhost->hit.tick - currentPos);
+	}
+	if (sequenced && grooveOffTick_ >= 0) {
+		next = std::min(next, groove::wrapTick(static_cast<int64_t>(grooveOffTick_) - currentPos, loopLength));
+	}
+	return std::max<int32_t>(1, next);
+}
+
 // Returns num ticks til next event
 int32_t NoteRow::processCurrentPos(ModelStackWithNoteRow* modelStack, int32_t ticksSinceLast,
                                    PendingNoteOnList* pendingNoteOnList) {
@@ -2155,6 +2266,24 @@ int32_t NoteRow::processCurrentPos(ModelStackWithNoteRow* modelStack, int32_t ti
 	    || (effectiveForwardPos < ticksSinceLast
 	        && (effectiveForwardPos + effectiveLength - ticksSinceLast) >= ignoreNoteOnsBefore_)) {
 		ignoreNoteOnsBefore_ = 0;
+	}
+
+	if (clip->output->type == OutputType::KIT) {
+		auto settings = groove::resolve(clip->grooveAmounts, grooveOverride);
+		if ((settings.timing || settings.velocity || settings.ghosts || grooveOffTick_ >= 0) && !muted
+		    && !playingReversedNow && !isAuditioning(modelStack) && effectiveCurrentPos >= 0
+		    && effectiveCurrentPos < effectiveLength && canPlayGroove(modelStack)) {
+			ticksTilNextNoteEvent =
+			    processGroove(modelStack, effectiveCurrentPos, effectiveLength, ticksSinceLast, pendingNoteOnList);
+			ignoreUntil = std::min(ticksTilNextNoteEvent, ticksTilNextParamManagerEvent);
+			return ignoreUntil;
+		}
+		// Direction, mode or recording changed while an overlay note was held.
+		if (grooveOffTick_ >= 0) {
+			Note liftNote;
+			liftNote.lift = grooveLift_;
+			stopCurrentlyPlayingNote(modelStack, true, &liftNote);
+		}
 	}
 
 	if (muted) {
@@ -2556,6 +2685,7 @@ doSentNoteForMelodicInstrument:
 				// If there's room in the buffer, store the note-on to send soon
 				if (pendingNoteOnList && pendingNoteOnList->count < kMaxNumNoteOnsPending) {
 storePendingNoteOn:
+					pendingNoteOnList->pendingNoteOns[pendingNoteOnList->count].grooveGhost = false;
 					pendingNoteOnList->pendingNoteOns[pendingNoteOnList->count].noteRow = this;
 					pendingNoteOnList->pendingNoteOns[pendingNoteOnList->count].noteRowId = modelStack->noteRowId;
 					pendingNoteOnList->pendingNoteOns[pendingNoteOnList->count].velocity = thisNote->getVelocity();
@@ -3143,6 +3273,16 @@ void NoteRow::toggleMute(ModelStackWithNoteRow* modelStack, bool clipIsActiveAnd
 }
 
 void NoteRow::maybeStartLateNote(ModelStackWithNoteRow* modelStack, int32_t effectiveActualCurrentPos) {
+	auto* clip = static_cast<InstrumentClip*>(modelStack->getTimelineCounter());
+	if (clip->output->type == OutputType::KIT) {
+		auto settings = groove::resolve(clip->grooveAmounts, grooveOverride);
+		if ((settings.timing || settings.velocity || settings.ghosts) && canPlayGroove(modelStack)) {
+			// The onset belongs to the groove scheduler, not to the authored grid.
+			clip->expectEvent();
+			return;
+		}
+	}
+
 	// See if our play-pos is inside of a note, which we might want to try playing...
 	int32_t i = notes.search(effectiveActualCurrentPos, LESS);
 	bool wrapping = (i == -1);
@@ -3311,6 +3451,19 @@ Error NoteRow::readFromFile(Deserializer& reader, int32_t* minY, InstrumentClip*
 		if (!strcmp(tagName, "muted")) {
 			muted = reader.readTagOrAttributeValueInt();
 		}
+		else if (!strcmp(tagName, "grooveTemplate")) {
+			grooveTemplateOverride = groove::parseTemplate(reader.readTagOrAttributeValueInt());
+		}
+		else if (!strcmp(tagName, "grooveTiming")) {
+			grooveOverride.timing = std::clamp<int32_t>(reader.readTagOrAttributeValueInt(), 0, 100);
+		}
+		else if (!strcmp(tagName, "grooveVelocity")) {
+			grooveOverride.velocity = std::clamp<int32_t>(reader.readTagOrAttributeValueInt(), 0, 100);
+		}
+		else if (!strcmp(tagName, "grooveGhosts")) {
+			grooveOverride.ghosts = std::clamp<int32_t>(reader.readTagOrAttributeValueInt(), 0, 100);
+		}
+
 
 		else if (!strcmp(tagName, "y")) {
 			y = reader.readTagOrAttributeValueInt();
@@ -3679,6 +3832,19 @@ void NoteRow::writeToFile(Serializer& writer, int32_t drumIndex, InstrumentClip*
 
 	if (forKit) {
 		writer.writeAttribute("colourOffset", getColourOffset(clip));
+		if (grooveTemplateOverride) {
+			writer.writeAttribute("grooveTemplate", static_cast<int32_t>(*grooveTemplateOverride));
+		}
+		if (grooveOverride.timing) {
+			writer.writeAttribute("grooveTiming", static_cast<int32_t>(*grooveOverride.timing));
+		}
+		if (grooveOverride.velocity) {
+			writer.writeAttribute("grooveVelocity", static_cast<int32_t>(*grooveOverride.velocity));
+		}
+		if (grooveOverride.ghosts) {
+			writer.writeAttribute("grooveGhosts", static_cast<int32_t>(*grooveOverride.ghosts));
+		}
+
 	}
 
 	if (loopLengthIfIndependent) {

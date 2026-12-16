@@ -33,6 +33,7 @@
 #include "gui/menu_item/bend_range/main.h"
 #include "gui/menu_item/bend_range/per_finger.h"
 #include "gui/menu_item/clip/clip_type_selection.h"
+#include "gui/menu_item/clip/groove.h"
 #include "gui/menu_item/clip/kit_row_mode_selection.h"
 #include "gui/menu_item/colour.h"
 #include "gui/menu_item/cpu/voice_usage.h"
@@ -433,6 +434,22 @@ PLACE_SDRAM_BSS HorizontalMenu randomizerMenu{STRING_FOR_RANDOMIZER,
                                                &glideProbabilityMenu, &glideProbabilityMenuMIDIOrCV,
                                                // Reverse
                                                &reverseProbabilityMenu}};
+
+// Kit groove overlay
+namespace groove_data = deluge::model::clip::sequencer::groove;
+PLACE_SDRAM_BSS clip_groove::Template grooveTemplateMenu{STRING_FOR_GROOVE_TEMPLATE};
+PLACE_SDRAM_BSS clip_groove::Amount grooveAmountMenu{
+    STRING_FOR_GROOVE_AMOUNT, STRING_FOR_GROOVE_AMOUNT_SHORT,
+    &groove_data::Amounts::timing, &groove_data::RowOverride::timing};
+PLACE_SDRAM_BSS clip_groove::Amount grooveVelocityMenu{
+    STRING_FOR_GROOVE_VELOCITY, STRING_FOR_GROOVE_VELOCITY_SHORT,
+    &groove_data::Amounts::velocity, &groove_data::RowOverride::velocity};
+PLACE_SDRAM_BSS clip_groove::Amount grooveGhostsMenu{
+    STRING_FOR_GROOVE_GHOSTS, STRING_FOR_GROOVE_GHOSTS_SHORT,
+    &groove_data::Amounts::ghosts, &groove_data::RowOverride::ghosts};
+PLACE_SDRAM_BSS clip_groove::Submenu grooveMenu{
+    STRING_FOR_GROOVE, {&grooveTemplateMenu, &grooveAmountMenu, &grooveVelocityMenu, &grooveGhostsMenu},
+    HorizontalMenu::Layout::DYNAMIC};
 
 // Arp: Basic
 PLACE_SDRAM_BSS HorizontalMenu arpBasicMenu{
@@ -1685,6 +1702,7 @@ PLACE_SDRAM_BSS Submenu soundEditorRootMenuDrum{
         &soundMasterMenu,
         &arpMenu,
         &randomizerMenu,
+        &grooveMenu,
         &audioCompMenu,
         &soundFiltersMenu,
         &soundFXMenu,
@@ -1852,6 +1870,7 @@ PLACE_SDRAM_BSS menu_item::Submenu soundEditorRootMenuMidiDrum{
         &midiDeviceDefinitionMenu,     // Unified device definition menu (works for both tracks and kit rows)
         &arpMenuMIDIOrCV,
         &randomizerMenu,
+        &grooveMenu,
     },
 };
 PLACE_SDRAM_BSS menu_item::Submenu soundEditorRootMenuGateDrum{
@@ -1861,6 +1880,7 @@ PLACE_SDRAM_BSS menu_item::Submenu soundEditorRootMenuGateDrum{
         &soundEditorRootDrumActionsMenu,
         &arpMenuMIDIOrCV,
         &randomizerMenu,
+        &grooveMenu,
     },
 };
 
@@ -2026,6 +2046,7 @@ PLACE_SDRAM_BSS menu_item::Submenu soundEditorRootMenuKitGlobalFX{
         &kitGlobalFXActionsMenu,
         &kitClipMasterMenu,
         &kitArpMenu,
+        &grooveMenu,
         &audioCompMenu,
         &globalFiltersMenu,
         &globalFXMenu,
@@ -2161,7 +2182,7 @@ PLACE_SDRAM_BSS deluge::vector<HorizontalMenu*> horizontalMenusChainForSound = {
 	&filtersMenuGroup, &eqMenu, &modFXMenu,
 	&reverbMenuGroup, &delayMenu, &soundDistortionMenu,
 	&sidechainMenu, &audioCompMenu, &stutterMenu,
-	&arpMenuGroup, &randomizerMenu
+	&arpMenuGroup, &randomizerMenu, &grooveMenu
 };
 
 PLACE_SDRAM_BSS deluge::vector<HorizontalMenu*> horizontalMenusChainForKit = {
@@ -2169,7 +2190,7 @@ PLACE_SDRAM_BSS deluge::vector<HorizontalMenu*> horizontalMenusChainForKit = {
 	&globalFiltersMenuGroup, &globalEQMenu, &globalModFXMenu,
 	&globalReverbMenuGroup, &globalDelayMenu, &globalDistortionMenu,
 	&globalSidechainMenu, &audioCompMenu, &stutterMenu,
-	&arpMenuGroupKit, &randomizerMenu
+	&arpMenuGroupKit, &randomizerMenu, &grooveMenu
 };
 
 PLACE_SDRAM_BSS deluge::vector<HorizontalMenu*> horizontalMenusChainForSong = {
