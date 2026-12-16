@@ -286,7 +286,7 @@ def build_lanes(
     return Analysis(lanes, cycles, shift, triplet_share)
 
 
-def to_xml(name: str, source: str, midi: Midi, steps: int, result: Analysis) -> str:
+def to_xml(name: str, midi: Midi, steps: int, result: Analysis) -> str:
     lanes, cycles = result.lanes, result.cycles
     numerator, denominator = midi.meter
     flags = ' feel="triplet"' if result.triplet_share > TRIPLET_SHARE else ""
@@ -297,7 +297,7 @@ def to_xml(name: str, source: str, midi: Midi, steps: int, result: Analysis) -> 
         '<?xml version="1.0" encoding="UTF-8"?>',
         (
             f'<groove version="{FORMAT_VERSION}" name={quoteattr(name)} steps="{steps}" '
-            f'meter="{numerator}/{denominator}"{bpm}{flags} source={quoteattr(source)} cycles="{cycles}">'
+            f'meter="{numerator}/{denominator}"{bpm}{flags} cycles="{cycles}">'
         ),
     ]
     for lane in lanes:
@@ -537,9 +537,7 @@ def main() -> int:
             continue
         target = args.out / relative.with_suffix(".XML")
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(
-            to_xml(path.stem, path.name, midi, steps, result), encoding="utf-8"
-        )
+        target.write_text(to_xml(path.stem, midi, steps, result), encoding="utf-8")
         summary = ", ".join(f"{lane.name} {len(lane.steps)}" for lane in lanes)
         print(
             f"{relative}  {midi.meter[0]}/{midi.meter[1]} {steps} steps x {cycles}  ({summary})"
