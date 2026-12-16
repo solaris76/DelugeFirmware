@@ -164,6 +164,8 @@ private:
 	FaderTarget targetForRow(int32_t index) const;
 	bool toggleGenerator(InstrumentClip* clip, int32_t index);
 	void disarmGeneratorRow(ModelStackWithTimelineCounter* modelStack, InstrumentClip* clip, int32_t index, Row& row);
+	// The row's own note playback stops when the generator takes it over, so end its held note now.
+	void armGeneratorRow(ModelStackWithTimelineCounter* modelStack, InstrumentClip* clip, int32_t index);
 };
 
 } // namespace deluge::model::clip::sequencer::modes

@@ -374,11 +374,13 @@ void KitSequencerMode::setRowGenerator(int32_t noteRowIndex, bool generator) {
 		return;
 	}
 	row.settings.generator = next;
+	char modelStackMemory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* modelStack = setupModelStackWithTimelineCounter(modelStackMemory, currentSong, clip);
 	if (row.settings.generator == 0) {
-		char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* modelStack =
-		    setupModelStackWithTimelineCounter(modelStackMemory, currentSong, clip);
 		disarmGeneratorRow(modelStack, clip, noteRowIndex, row);
+	}
+	else {
+		armGeneratorRow(modelStack, clip, noteRowIndex);
 	}
 	showGeneratorToggle(clip, noteRowIndex, row);
 	uiNeedsRendering(&instrumentClipView, 0xFFFFFFFF, 0);
@@ -418,8 +420,13 @@ void KitSequencerMode::enableOnlyRow(int32_t noteRowIndex) {
 		if (next == 0) {
 			disarmGeneratorRow(modelStack, clip, i, row);
 		}
+		else {
+			armGeneratorRow(modelStack, clip, i);
+		}
 	}
 
+	// The chosen row may already have been a generator in a fresh mode, so the loop skipped it.
+	armGeneratorRow(modelStack, clip, noteRowIndex);
 	if (Row* armed = rowFor(clip, noteRowIndex)) {
 		showGeneratorToggle(clip, noteRowIndex, *armed);
 	}
@@ -454,6 +461,18 @@ void KitSequencerMode::disarmGeneratorRow(ModelStackWithTimelineCounter* modelSt
 		heldModifierX_ = -1;
 		heldModifierRow_ = -1;
 	}
+}
+
+void KitSequencerMode::armGeneratorRow(ModelStackWithTimelineCounter* modelStack, InstrumentClip* clip, int32_t index) {
+	if (index < 0 || index >= clip->noteRows.getNumElements()) {
+		return;
+	}
+	NoteRow* noteRow = clip->noteRows.getElement(index);
+	if (noteRow == nullptr || !noteRow->sequenced) {
+		return;
+	}
+	ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(clip->getNoteRowId(noteRow, index), noteRow);
+	noteRow->stopCurrentlyPlayingNote(modelStackWithNoteRow);
 }
 
 void KitSequencerMode::showGeneratorToggle(InstrumentClip* clip, int32_t index, Row const& row) {

@@ -2042,7 +2042,7 @@ PLACE_SDRAM_BSS Submenu settingsActionsSubmenu{
 PLACE_SDRAM_BSS menu_item::Submenu soundEditorRootMenuKitGlobalFX{
     STRING_FOR_KIT_GLOBAL_FX,
     {
-        &clipTypeSelectionMenu,
+        // Kit Seq is chosen per row (Row Mode), not for the whole clip.
         &kitGlobalFXActionsMenu,
         &kitClipMasterMenu,
         &kitArpMenu,
