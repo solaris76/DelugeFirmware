@@ -421,7 +421,9 @@ void Canvas::drawStringCentered(StringBuf& stringBuf, int32_t pixelX, int32_t pi
 	int32_t stringWidth;
 
 	// Trim characters from the end until it fits.
-	while ((stringWidth = getStringWidthInPixels(stringBuf.c_str(), textSpacingY)) >= totalWidth - 3) {
+	// Stop at empty: truncating an empty string does nothing, so a tiny width would never end.
+	while ((stringWidth = getStringWidthInPixels(stringBuf.c_str(), textSpacingY)) >= totalWidth - 3
+	       && !stringBuf.empty()) {
 		stringBuf.truncate(stringBuf.size() - 1);
 	}
 

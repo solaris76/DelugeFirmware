@@ -828,15 +828,30 @@ void OLED::displayNotification(std::string_view param_title, std::optional<std::
 	constexpr uint8_t height = end_y - start_y;
 	constexpr int32_t padding_left = 4;
 
-	int32_t title_width = popup.getStringWidthInPixels(param_title.data(), kTextSpacingY);
-	const int32_t value_width =
-	    param_value.has_value() ? popup.getStringWidthInPixels(param_value.value().data(), kTextSpacingY) : 0;
+	DEF_STACK_STRING_BUF(valueBuf, kShortStringBufferSize);
+	if (param_value.has_value()) {
+		valueBuf.append(param_value.value());
+	}
+
+	int32_t title_width = popup.getStringWidthInPixels(titleBuf.data(), kTextSpacingY);
+	int32_t value_width = popup.getStringWidthInPixels(valueBuf.data(), kTextSpacingY);
 
 	if (value_width > 0) {
-		// Truncate the title string until we have space to display the value
+		// Truncate the title string until we have space to display the value. A value too wide
+		// on its own (a long file name, say) is shortened too, once the title is gone: truncating
+		// an empty title does nothing, so without that this loop would never end.
 		while (title_width + padding_left + value_width > OLED_MAIN_WIDTH_PIXELS - 7) {
-			titleBuf.truncate(titleBuf.size() - 1);
-			title_width = popup.getStringWidthInPixels(titleBuf.data(), kTextSpacingY);
+			if (!titleBuf.empty()) {
+				titleBuf.truncate(titleBuf.size() - 1);
+				title_width = popup.getStringWidthInPixels(titleBuf.data(), kTextSpacingY);
+			}
+			else if (valueBuf.size() > 1) {
+				valueBuf.truncate(valueBuf.size() - 1);
+				value_width = popup.getStringWidthInPixels(valueBuf.data(), kTextSpacingY);
+			}
+			else {
+				break;
+			}
 		}
 	}
 
@@ -850,8 +865,7 @@ void OLED::displayNotification(std::string_view param_title, std::optional<std::
 
 	if (value_width > 0) {
 		popup.drawChar(':', title_start_x + title_width, title_start_y, kTextSpacingX, kTextSpacingY);
-		popup.drawString(param_value.value().data(), title_start_x + title_width + 8, title_start_y, kTextSpacingX,
-		                 kTextSpacingY);
+		popup.drawString(valueBuf.data(), title_start_x + title_width + 8, title_start_y, kTextSpacingX, kTextSpacingY);
 	}
 
 	if (no_inversion) {
